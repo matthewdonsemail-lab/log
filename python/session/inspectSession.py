@@ -868,6 +868,10 @@ class Inspector:
             return await self.step("press", args[0], lambda: page.keyboard.press(args[0]))
         return failure("badRequest", f"unknown or incomplete action: {action} {' '.join(args)}")
 
+    def another_window_open(self) -> bool:
+        startup = getattr(self, "startup_pages", set())
+        return any(page is not self.page and page not in startup and not page.is_closed() for page in self.context.pages)
+
     def watch_navigations(self, page: Any) -> None:
         def navigated(frame: Any) -> None:
             if frame != page.main_frame:
@@ -886,9 +890,10 @@ class Inspector:
             log(f"Browser: {opened.driver}")
             self.context = opened.context
             self.recorder.attach(self.context)
+            self.startup_pages = set(self.context.pages)
             self.page = await self.context.new_page()
             self.page.set_default_timeout(30_000)
-            self.mouse = HumanMouse(self.page, log, busy=self.recorder.busy)
+            self.mouse = HumanMouse(self.page, log, busy=self.recorder.busy, away=self.another_window_open)
             self.closed = False
             self.page.on("close", lambda _page: setattr(self, "closed", True))
             self.watch_navigations(self.page)
