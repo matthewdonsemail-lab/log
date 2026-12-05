@@ -22,7 +22,7 @@ Each tool's own description carries its full usage, notes, live line and rules; 
 | `consoleConnections` | Local accounts by platform with their session state | `log console connections [--platform <p>] [--json]` |
 | `consolePlatforms` | What log can do and read on each platform | `log console platforms [--platform <p>] [--json]` |
 | `consoleUsage` | Calls by kind over 1, 7 or 30 days, from platform reads and actions… | `log console usage [--days <1\|7\|30>] [--json]` |
-| `consoleEvents` | The newest log.db events and inference calls, filtered by kind and… | `log console events [--kind <kind>] [--status <recorded\|succeeded\|failed\|unknown>] [--page <n>] [--pageSize <n>] [--json]` |
+| `consoleEvents` | The newest log.db events and inference calls, filtered by kind… | `log console events [--kind <kind>] [--status <recorded\|succeeded\|failed\|unknown>] [--by <you\|log\|them>] [--platform <platform>] [--page <n>] [--pageSize <n>] [--json]` |
 | `consoleAiClients` | The MCP config for this machine for Claude Code, Codex or opencode | `log console aiClients [--client <claudeCode\|codex\|opencode>] [--json]` |
 | `consoleSettings` | Where log.db, runs, accounts and settings live, each account's… | `log console settings [--json]` |
 | `credentialsRead` | A provider's saved values that are not secret, the same read the… | `log credentials read --provider <adsPower> [--json]` |

@@ -1,8 +1,8 @@
 import { consoleNotice } from "../../release/check/index.ts";
 import { intro, isCancel, outro, select } from "@clack/prompts";
 import { AI_CLIENTS } from "../../console/aiClients/index.ts";
-import { EVENT_STATUSES } from "../../console/events/index.ts";
-import type { EventStatus } from "../../console/events/index.ts";
+import { EVENT_BY, EVENT_STATUSES } from "../../console/events/index.ts";
+import type { EventBy, EventStatus } from "../../console/events/index.ts";
 import { CONSOLE_SCREENS, DEFAULT_CONSOLE_PORT, LOCAL_NO_TEAM } from "../../console/screens/index.ts";
 import type { ConsoleDomain } from "../../console/screens/index.ts";
 import { USAGE_DAYS, usageDaysOf } from "../../console/usage/index.ts";
@@ -47,7 +47,7 @@ export const CONSOLE_USAGE = [
   "       log console connections [--platform <p>] [--json]",
   "       log console platforms [--platform <p>] [--json]",
   "       log console usage [--days <1|7|30>] [--json]",
-  "       log console events [--kind <kind>] [--status <recorded|succeeded|failed|unknown>] [--page <n>] [--pageSize <n>] [--json]",
+  "       log console events [--kind <kind>] [--status <recorded|succeeded|failed|unknown>] [--by <you|log|them>] [--platform <platform>] [--page <n>] [--pageSize <n>] [--json]",
   "       log console aiClients [--client <claudeCode|codex|opencode>] [--json]",
   "       log console settings [--json]",
   "Everything is local: no sign-in, no team. Each screen reads the same src/console loader as the web console's /api/console endpoint.",
@@ -75,11 +75,13 @@ export const CONSOLE_INPUT: CommandInput = {
     {
       words: ["events"],
       effect: "read",
-      summary: "The newest log.db events and inference calls, filtered by kind and status, a page at a time",
+      summary: "The newest log.db events and inference calls, filtered by kind, status, who did it and platform, a page at a time",
       positionals: [],
       flags: [
         { name: "kind", kind: "string", description: "Only this kind, e.g. Message received or Inference call" },
         { name: "status", kind: "enum", values: EVENT_STATUSES, description: "Only this status" },
+        { name: "by", kind: "enum", values: EVENT_BY, description: "Only what this one did: you by hand, log, or someone else (them)" },
+        { name: "platform", kind: "enum", values: PLATFORMS, description: "Only this platform's events" },
         { name: "page", kind: "integer", min: 0, description: "Which page, from 0" },
         { name: "pageSize", kind: "integer", min: 1, description: "Events per page (default 12, at most 1000)" },
         JSON_FLAG,
@@ -154,10 +156,14 @@ export function runScreenCommand(domain: ConsoleDomain, parsed: { flags: Record<
   }
   if (domain === "events") {
     const status = text("status");
-    if (status && !(EVENT_STATUSES as readonly string[]).includes(status)) return { code: 1, stderr: `log console events: --status is one of ${EVENT_STATUSES.join(", ")}` };
+    if (status && !(EVENT_STATUSES as readonly string[]).includes(status)) return { code: 1, error: "inputInvalid", stderr: `log console events: --status is one of ${EVENT_STATUSES.join(", ")}` };
+    const by = text("by");
+    if (by && !(EVENT_BY as readonly string[]).includes(by)) return { code: 1, error: "inputInvalid", stderr: `log console events: --by is one of ${EVENT_BY.join(", ")}` };
+    const eventPlatform = text("platform");
+    if (eventPlatform && !(PLATFORMS as readonly string[]).includes(eventPlatform)) return { code: 1, error: "inputInvalid", stderr: `log console events: --platform is one of ${PLATFORMS.join(", ")}` };
     const page = numberOf(parsed, "page");
     const pageSize = numberOf(parsed, "pageSize");
-    const filter = { kind: text("kind"), status: status as EventStatus | undefined, page, pageSize };
+    const filter = { kind: text("kind"), status: status as EventStatus | undefined, by: by as EventBy | undefined, platform: eventPlatform, page, pageSize };
     const data = loadConsoleEvents(filter);
     return asJson ? json(data) : { code: 0, stdout: renderEvents(data, filter) };
   }

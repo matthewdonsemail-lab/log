@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { autoUpdate, flip, FloatingFocusManager, FloatingPortal, offset, shift, useClick, useDismiss, useFloating, useInteractions, useRole } from '@floating-ui/react'
 import { ConsoleLayout } from './ConsoleLayout'
 import { Spinner } from '@listeningkit/ui'
@@ -11,14 +11,25 @@ import { targetKey } from './consoleClient'
 import { platformPath } from './platformsData'
 import { useConsoleTarget } from './useConsoleTarget'
 
+const PILL = 'inline-flex max-w-full items-center gap-1.5 whitespace-nowrap rounded-md border px-2 py-0.5 text-sm font-medium'
+
+const STATUS_TONE: Record<ConsoleEvent['status'], string> = { succeeded: 'border-blue-200 bg-blue-50 text-blue-700', recorded: 'border-slate-200 bg-slate-50 text-slate-600', unknown: 'border-amber-200 bg-amber-50 text-amber-800', failed: 'border-red-200 bg-red-50 text-red-700' }
+const STATUS_TEXT: Record<ConsoleEvent['status'], string> = { succeeded: 'OK', recorded: 'Recorded', unknown: 'Unknown', failed: 'Failed' }
+const BY_TONE: Record<NonNullable<ConsoleEvent['by']>, string> = { you: 'border-violet-200 bg-violet-50 text-violet-700', log: 'border-sky-200 bg-sky-50 text-sky-700', them: 'border-slate-200 bg-slate-50 text-slate-600' }
+const STATUSES = ['succeeded', 'recorded', 'unknown', 'failed'] as const
+const DOERS = ['you', 'log', 'them'] as const
+
 function EventStatus({ status }: { status: ConsoleEvent['status'] }) {
-  return <span className={`inline-flex items-center gap-1.5 rounded border px-2 py-0.5 text-sm font-medium ${status === 'failed' ? 'border-red-300 bg-red-50 text-red-700' : 'border-slate-200 bg-slate-50 text-slate-700'}`}><span className={`size-1.5 rounded-full ${status === 'failed' ? 'bg-red-500' : 'bg-[#2A8CFF]'}`} />{status === 'failed' ? 'Failed' : status === 'succeeded' ? 'OK' : status === 'recorded' ? 'Recorded' : 'Unknown'}</span>
+  return <span data-event-status={status} className={`${PILL} ${STATUS_TONE[status]}`}><span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-current" />{STATUS_TEXT[status]}</span>
 }
 
 function EventBy({ by }: { by: ConsoleEvent['by'] }) {
   if (!by) return <span className="text-slate-400">—</span>
-  const tone = by === 'you' ? 'border-amber-200 bg-amber-50 text-amber-800' : by === 'log' ? 'border-blue-200 bg-blue-50 text-blue-700' : 'border-slate-200 bg-slate-50 text-slate-600'
-  return <span data-event-by={by} className={`inline-flex whitespace-nowrap rounded border px-2 py-0.5 text-sm font-medium ${tone}`}>{BY_TEXT[by]}</span>
+  return <span data-event-by={by} className={`${PILL} ${BY_TONE[by]}`}>{BY_TEXT[by]}</span>
+}
+
+function Toggle({ on, onClick, label, children }: { on: boolean; onClick: () => void; label: string; children: ReactNode }) {
+  return <button type="button" aria-pressed={on} aria-label={label} onClick={onClick} className={`rounded-md outline-none ring-offset-1 transition focus-visible:ring-2 focus-visible:ring-blue-400 ${on ? 'ring-2 ring-[#2A8CFF]' : 'opacity-70 hover:opacity-100'}`}>{children}</button>
 }
 
 function EventName({ event, tab, onOpen }: { event: ConsoleEvent; tab: 'firehose' | 'inference'; onOpen: () => void }) {
@@ -63,14 +74,22 @@ export function EventsPage() {
   const query = useQuery({ queryKey: ['consoleEvents', targetKey(target)], queryFn: ({ signal }) => loadConsoleEvents(target!, signal), enabled: Boolean(target), retry: false, refetchOnWindowFocus: false })
   useErrorToast(query.isError, query.error, 'Could not load workspace events.')
   const [tab, setTab] = useState<'firehose' | 'inference'>('firehose')
-  const [status, setStatus] = useState('all')
+  const [status, setStatus] = useState<ConsoleEvent['status'] | 'all'>('all')
+  const [by, setBy] = useState<NonNullable<ConsoleEvent['by']> | 'all'>('all')
+  const [platform, setPlatform] = useState('all')
+  const [kind, setKind] = useState('all')
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(0)
   const [selected, setSelected] = useState<ConsoleEvent | null>(null)
   const [filterOpen, setFilterOpen] = useState(false)
   const { refs, floatingStyles, context } = useFloating({ open: filterOpen, onOpenChange: setFilterOpen, placement: 'bottom-start', strategy: 'fixed', middleware: [offset(8), flip(), shift({ padding: 12 })], whileElementsMounted: autoUpdate })
   const { getReferenceProps, getFloatingProps } = useInteractions([useClick(context), useDismiss(context), useRole(context, { role: 'dialog' })])
-  const filtered = useMemo(() => (query.data?.events ?? []).filter((event) => (tab === 'firehose' || event.type === 'inference') && (status === 'all' || event.status === status) && `${event.kind} ${event.model ?? ''} ${event.action?.tool ?? ''} ${event.platform ? platformLabel(event.platform) : ''}`.toLowerCase().includes(search.trim().toLowerCase())), [query.data, tab, status, search])
+  const inTab = useMemo(() => (query.data?.events ?? []).filter((event) => tab === 'firehose' || event.type === 'inference'), [query.data, tab])
+  const kinds = useMemo(() => [...new Set(inTab.map((event) => event.kind))].sort(), [inTab])
+  const platforms = useMemo(() => [...new Set(inTab.flatMap((event) => (event.platform ? [event.platform] : [])))].sort(), [inTab])
+  const filtered = useMemo(() => inTab.filter((event) => (status === 'all' || event.status === status) && (by === 'all' || event.by === by) && (platform === 'all' || event.platform === platform) && (kind === 'all' || event.kind === kind) && `${event.kind} ${event.model ?? ''} ${event.action?.tool ?? ''} ${event.about ?? ''} ${event.platform ? platformLabel(event.platform) : ''}`.toLowerCase().includes(search.trim().toLowerCase())), [inTab, status, by, platform, kind, search])
+  const filterCount = [status !== 'all', by !== 'all', platform !== 'all', kind !== 'all', Boolean(search.trim())].filter(Boolean).length
+  const clearFilters = () => { setStatus('all'); setBy('all'); setPlatform('all'); setKind('all'); setSearch(''); setPage(0) }
   const pageSize = 12
   const rows = filtered.slice(page * pageSize, (page + 1) * pageSize)
   const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize))
@@ -79,11 +98,14 @@ export function EventsPage() {
     <div className="mb-4 flex flex-wrap items-center gap-2">
       <div role="group" aria-label="Event category" className="inline-flex rounded-lg border border-slate-200 bg-white p-1">{(['firehose', 'inference'] as const).map((value) => <button key={value} type="button" aria-pressed={tab === value} onClick={() => { setTab(value); setPage(0) }} className={`rounded-md px-3 py-1.5 text-sm font-semibold ${tab === value ? 'bg-[#2A8CFF] text-white' : 'text-slate-600 hover:bg-slate-50'}`}>{value === 'inference' ? 'Inference' : 'Firehose'}</button>)}</div>
       <button type="button" onClick={() => query.refetch()} disabled={!target || query.isFetching} className="ml-auto rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 disabled:opacity-50">{query.isFetching ? 'Refreshing…' : 'Refresh'}</button>
-      <button ref={refs.setReference} type="button" {...getReferenceProps()} className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M3 4h18l-7 8v7l-4 2v-9z" /></svg>Filter{status !== 'all' || search ? <span className="size-1.5 rounded-full bg-[#2A8CFF]" /> : null}</button>
-      {filterOpen ? <FloatingPortal><FloatingFocusManager context={context} modal={false}><div ref={refs.setFloating} style={{ ...floatingStyles, zIndex: 10000 }} {...getFloatingProps()} aria-label="Filter events" className="w-72 space-y-4 rounded-xl border border-slate-200 bg-white p-4 font-sans text-sm shadow-xl">
-        <label className="block font-semibold text-slate-700">Search<input value={search} onChange={(event) => { setSearch(event.target.value); setPage(0) }} placeholder="Event type, model or platform" className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 font-normal outline-none focus:border-blue-500" /></label>
-        <fieldset><legend className="mb-2 font-semibold text-slate-700">Status</legend><div className="flex flex-wrap gap-2">{['all', 'recorded', 'succeeded', 'failed', 'unknown'].map((value) => <button type="button" key={value} aria-pressed={status === value} onClick={() => { setStatus(value); setPage(0) }} className={`rounded-md border px-2 py-1.5 ${status === value ? 'border-blue-300 bg-blue-50 text-blue-700' : 'border-slate-200 text-slate-600'}`}>{value === 'all' ? 'All' : value === 'failed' ? 'Failed' : value === 'recorded' ? 'Recorded' : value === 'unknown' ? 'Unknown' : 'Succeeded'}</button>)}</div></fieldset>
-        <button type="button" onClick={() => { setStatus('all'); setSearch(''); setPage(0) }} className="font-semibold text-[#2A8CFF]">Clear filters</button>
+      <button ref={refs.setReference} type="button" {...getReferenceProps()} className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M3 4h18l-7 8v7l-4 2v-9z" /></svg>Filter{filterCount ? <span className="rounded-full bg-[#2A8CFF] px-1.5 text-xs font-bold text-white">{filterCount}</span> : null}</button>
+      {filterOpen ? <FloatingPortal><FloatingFocusManager context={context} modal={false}><div ref={refs.setFloating} style={{ ...floatingStyles, zIndex: 10000 }} {...getFloatingProps()} aria-label="Filter events" className="w-[22rem] max-w-[calc(100vw-24px)] space-y-4 rounded-xl border border-slate-200 bg-white p-4 font-sans text-sm shadow-xl">
+        <label className="block font-semibold text-slate-700">Search<input value={search} onChange={(event) => { setSearch(event.target.value); setPage(0) }} placeholder="Name, action, model or meaning" className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 font-normal outline-none focus:border-blue-500" /></label>
+        <fieldset><legend className="mb-2 font-semibold text-slate-700">Status</legend><div className="flex flex-wrap gap-2">{STATUSES.map((value) => <Toggle key={value} on={status === value} label={`Status ${STATUS_TEXT[value]}`} onClick={() => { setStatus(status === value ? 'all' : value); setPage(0) }}><EventStatus status={value} /></Toggle>)}</div></fieldset>
+        <fieldset><legend className="mb-2 font-semibold text-slate-700">Done by</legend><div className="flex flex-wrap gap-2">{DOERS.map((value) => <Toggle key={value} on={by === value} label={`Done by ${BY_TEXT[value]}`} onClick={() => { setBy(by === value ? 'all' : value); setPage(0) }}><EventBy by={value} /></Toggle>)}</div></fieldset>
+        {platforms.length ? <fieldset><legend className="mb-2 font-semibold text-slate-700">Platform</legend><div className="flex flex-wrap gap-2">{platforms.map((value) => <Toggle key={value} on={platform === value} label={`Platform ${platformLabel(value)}`} onClick={() => { setPlatform(platform === value ? 'all' : value); setPage(0) }}><span title={platformLabel(value)} className={`${PILL} border-slate-200 bg-white text-slate-700`}><EventLogo platform={value} />{platformLabel(value)}</span></Toggle>)}</div></fieldset> : null}
+        <label className="block font-semibold text-slate-700">Event type<select value={kind} onChange={(event) => { setKind(event.target.value); setPage(0) }} className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-normal outline-none focus:border-blue-500"><option value="all">Every type</option>{kinds.map((value) => <option key={value} value={value}>{value}</option>)}</select></label>
+        <div className="flex items-center justify-between border-t border-slate-100 pt-3"><button type="button" onClick={clearFilters} disabled={!filterCount} className="font-semibold text-[#2A8CFF] disabled:text-slate-400">Clear filters</button><span className="text-slate-500">{filtered.length} of {inTab.length}</span></div>
       </div></FloatingFocusManager></FloatingPortal> : null}
     </div>
     {query.isError ? <div className="mb-4 rounded-lg border border-slate-200 bg-white p-4 text-sm text-slate-600"><button type="button" onClick={() => query.refetch()} className="font-semibold underline">Try again</button></div> : null}
