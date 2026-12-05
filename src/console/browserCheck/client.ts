@@ -138,7 +138,7 @@ export async function actOnBrowser(account: ConnectionAccount, action: unknown, 
   sameView(before, step === "verify" ? { generation: input.generation } : input);
   if (step === "back" || step === "reload") {
     if (!before.canNavigate || (step === "reload" && !before.address)) throw new Error("browserInputStopped");
-    confirmed(await callTool("inspectDo", { account: account.name, action: step === "back" ? "back" : "goto", ...(step === "reload" ? { values: [before.address] } : {}), goal: GOAL, json: true, waitMs: 50000 }));
+    confirmed(await callTool("inspectDo", { account: account.name, action: step === "back" ? "back" : "goto", ...(step === "reload" ? { values: [before.address] } : {}), goal: GOAL, json: true, quick: true, waitMs: 50000 }));
     return browserCheckView(account, env);
   }
   if (step === "resolve") {
@@ -148,7 +148,7 @@ export async function actOnBrowser(account: ConnectionAccount, action: unknown, 
     return browserCheckView(account, env);
   }
   if (!["ready", "verified", "signInRequired"].includes(before.phase)) throw new Error("browserInputStopped");
-  confirmed(await callTool("inspectDo", { account: account.name, action: "snapshot", goal: GOAL, json: true, waitMs: 50000 }));
+  confirmed(await callTool("inspectDo", { account: account.name, action: "snapshot", goal: GOAL, json: true, quick: true, waitMs: 50000 }));
   const after = await browserCheckView(account, env);
   if (after.phase === "ready" && after.generation) {
     keepProof(account.id, { generation: after.generation, address: after.address ?? "", at: browserCheckDeps.now() });
