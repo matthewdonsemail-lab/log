@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 import { searchUrl, videosOfSnapshot } from './client'
-import { readSearchStep } from './client'
+import { readSearchStep, matchingSearchLocation } from './client'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -37,5 +37,16 @@ test('search captures report TikTok throttling and visible verification checkpoi
     writeFileSync(join(folder, 'snapshot.yml'), '- heading "Verify to continue" [level=2]')
     writeFileSync(join(folder, 'network.har'), JSON.stringify({ log: { entries: [{ request: { url: 'https://www.tiktok.com/api/search/item/full/' }, response: { status: 429 } }] } }))
     expect(readSearchStep(folder)).toMatchObject({ blocked: true, checkpoint: true, videos: [] })
+  } finally { rmSync(folder, { recursive: true, force: true }) }
+})
+test('search validates the recorded query and origin', () => {
+  const folder = mkdtempSync(join(tmpdir(), 'tiktokSearch'))
+  try {
+    const record = (location: string) => writeFileSync(join(folder, 'network.har'), JSON.stringify({ log: { _location: location } }))
+    record(searchUrl('campus'))
+    expect(matchingSearchLocation(folder, 'campus')?.pathname).toBe('/search/video')
+    expect(matchingSearchLocation(folder, 'housing')).toBeNull()
+    record('https://www.tiktok.com/search/video?q=campus&q=housing')
+    expect(matchingSearchLocation(folder, 'campus')).toBeNull()
   } finally { rmSync(folder, { recursive: true, force: true }) }
 })

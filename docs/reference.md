@@ -472,8 +472,8 @@ Every command also takes `--proxyMs <ms>` (this run's proxy speed limit, rule 33
 | [`log tiktok stats`](#log-tiktok-stats) | Read an account's TikTok followers and its own posts' views, likes, comments, shares and saves, on the direct-API engine | `tiktok` first | `--account <accountName>` `[--limit <integer 1..500>]` `[--json]` | direct API only | none | `tiktokStats` | PreToolUse, PostToolUse · PostToolUse | no | 73, 94, 30, 38, 39, 40, 41 |
 | [`log tiktok post`](#log-tiktok-post) | Post one video on TikTok on the direct-API engine, with no browser; a dry run unless --live | `tiktok` first | `--account <accountName>` `--video <path>` `--caption <text>` `[--visibility <text>]` `[--approvedBy <who>]` `[--live]` `[--json]` | direct API only | none | `tiktokPost`, `tiktokPostLive` | PreToolUse, PostToolUse · PostToolUse | no | 8, 73, 94, 30, 38, 39, 40, 41 |
 | [`log tiktok delete`](#log-tiktok-delete) | Delete one of the account's own TikTok posts on the direct-API engine, with no browser; a dry run unless --live | `tiktok` first | `--account <accountName>` `--id <postId>` `[--approvedBy <who>]` `[--live]` `[--json]` | direct API only | none | `tiktokDelete`, `tiktokDeleteLive` | PreToolUse, PostToolUse · PostToolUse | no | 8, 73, 94, 30, 38, 39, 40, 41 |
-| [`log tiktok search`](#log-tiktok-search) | Search video links and card metadata in the open TikTok browser | `tiktok` first | `--account <name>` `--query <text or #hashtag>` `[--limit <integer>]` `[--pages <integer>]` `[--json]` | browser | none | `tiktokSearch` | PreToolUse, PostToolUse · PostToolUse | no | 8, 19, 26, 29, 35, 73, 94, 30, 38, 39, 40, 41 |
-| [`log tiktok scrape`](#log-tiktok-scrape) | Export full video JSON with the bundled scraper, from search or one link | `tiktok` first | `--account <name>` `[--query <text or #hashtag>]` `[--url <video link>]` `[--limit <integer>]` `[--pages <integer>]` `[--output <file.json>]` `[--json]` | browser | none | `tiktokScrape` | PreToolUse, PostToolUse · PostToolUse | no | 8, 19, 26, 29, 35, 73, 94, 30, 38, 39, 40, 41 |
+| [`log tiktok search`](#log-tiktok-search) | Search video links and card metadata in the open TikTok browser | `tiktok` first | `[--live]` `--account <name>` `--query <text or #hashtag>` `[--limit <integer>]` `[--pages <integer>]` `[--json]` | browser | none | terminal only: requires explicit browser input authorization in the terminal. | PreToolUse, PostToolUse · n/a | no | 8, 19, 26, 29, 35, 73, 94, 30, 38, 39, 40, 41 |
+| [`log tiktok scrape`](#log-tiktok-scrape) | Export video JSON | `tiktok` first | `[--live]` `--account <name>` `[--query <text>]` `[--url <link>]` `[--mode <mode>]` `[--limit <integer>]` `[--pages <integer>]` `[--output <file>]` `[--resume]` `[--json]` | browser | none | `tiktokScrape`, `tiktokScrapeLive` | PreToolUse, PostToolUse · PostToolUse | no | 8, 19, 26, 29, 35, 73, 94, 30, 38, 39, 40, 41 |
 | [`log youtube session`](#log-youtube-session) | Check that YouTube still accepts an account's saved session, on the direct-API engine, sending nothing; the answer goes to the account's row | `youtube` first | `--account <accountName>` `[--json]` | direct API only | none | `youtubeSessionCheck` | PreToolUse, PostToolUse · PostToolUse | no | 73, 30, 38, 39, 40, 41 |
 | [`log youtube post`](#log-youtube-post) | Publish one video to YouTube through the account's own browser, so Studio makes the BotGuard-signed calls; a dry run unless --live | `youtube` first | `--account <accountName>` `--video <path>` `--title <text>` `[--description <text>]` `[--visibility <text>]` `[--short]` `[--madeForKids <text>]` `[--alteredContent]` `[--channel <channelId>]` `[--tags <text>]` `[--approvedBy <who>]` `[--live]` `[--now]` `[--json]` | direct API only | none | `youtubePost`, `youtubePostLive` | PreToolUse, PostToolUse · PostToolUse | no | 8, 29, 31, 35, 73, 94, 30, 38, 39, 40, 41 |
 | [`log youtube delete`](#log-youtube-delete) | Delete one of the account's own YouTube videos for good through the account's own browser, checked on YouTube's video/delete answer; a dry run unless --live | `youtube` first | `--account <accountName>` `--id <videoId>` `[--approvedBy <who>]` `[--live]` `[--now]` `[--json]` | direct API only | none | `youtubeDelete`, `youtubeDeleteLive` | PreToolUse, PostToolUse · PostToolUse | no | 8, 29, 31, 35, 73, 94, 30, 38, 39, 40, 41 |
@@ -1017,7 +1017,7 @@ flowchart TB
   cli --> c_tiktokDelete
   mcp --> c_tiktokDelete
   cli --> c_tiktokSearch
-  mcp --> c_tiktokSearch
+  c_tiktokSearch -.- terminal
   cli --> c_tiktokScrape
   mcp --> c_tiktokScrape
   cli --> c_youtubeSession
@@ -2873,20 +2873,20 @@ A dry run unless --live, which needs --approvedBy (rule 8). The id is the number
 
 #### log tiktok search
 
-Search video links and card metadata in the open TikTok browser MCP tools: `tiktokSearch`, one per form, with named fields.
+Search video links and card metadata in the open TikTok browser Terminal only: requires explicit browser input authorization in the terminal.
 
 ```text
-log tiktok search --account <name> --query <text or #hashtag> [--limit <1-100>] [--pages <1-10>] [--json]
+log tiktok search --account <name> --query <text or #hashtag> [--limit <1-100>] [--pages <1-10>] [--live] [--json]
 Uses the open account browser. Returns deduplicated video cards in source order with bounded coverage. Stops on checkpoints or rate limits.
 ```
 
 #### log tiktok scrape
 
-Export full video JSON with the bundled scraper, from search or one link MCP tools: `tiktokScrape`, one per form, with named fields.
+Export video JSON MCP tools: `tiktokScrape`, `tiktokScrapeLive`, one per form, with named fields.
 
 ```text
-log tiktok scrape --account <name> (--query <text or #hashtag> | --url <video link>) [--limit <1-100>] [--pages <1-10>] [--output <file.json>] [--json]
-Searches the open browser, then extracts sequentially with the bundled scraper. Preserves upstream video JSON and checkpoints output. Reports failures, pending links and bounded coverage; refusals stop.
+log tiktok scrape --account <name> (--query <text> --live | --url <link>) [--mode <mode>] [--limit <1-100>] [--pages <1-10>] [--output <file>] [--resume] [--json]
+Exports details from the open browser or a video link. Modes: broad, profiles, competitor.
 ```
 
 #### log youtube session
