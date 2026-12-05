@@ -1,4 +1,6 @@
-export const AI_CLIENTS = ["claudeCode", "codex", "opencode"] as const;
+import type { HarnessId } from "../../agentHooks/harness/types.ts";
+
+export const AI_CLIENTS = ["claudeCode", "codex", "opencode"] as const satisfies readonly HarnessId[];
 export type AiClientId = (typeof AI_CLIENTS)[number];
 
 export interface ConsoleAiClient {

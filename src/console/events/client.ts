@@ -1,5 +1,6 @@
 import { projectConsoleEvents } from "../../observability/console/helpers/index.ts";
 import type { ConsoleEventPage } from "../../observability/console/index.ts";
+import { schemaActionIndex } from "../../platformKit/schema/index.ts";
 import { consoleDb } from "../store/index.ts";
 import { EVENT_STATUSES } from "./types.ts";
 import type { ConsoleEventFilter, ConsoleEventList } from "./types.ts";
@@ -13,7 +14,7 @@ function emptyPage(): ConsoleEventPage {
 
 export function readEventPage(): ConsoleEventPage {
   const database = consoleDb();
-  return database ? projectConsoleEvents(database) : emptyPage();
+  return database ? projectConsoleEvents(database, schemaActionIndex()) : emptyPage();
 }
 
 export function filterConsoleEvents(page: ConsoleEventPage, filter: ConsoleEventFilter = {}): ConsoleEventList {

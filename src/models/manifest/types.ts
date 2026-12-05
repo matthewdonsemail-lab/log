@@ -1,3 +1,5 @@
+export const LOCAL_PROVIDER = 'local'
+
 export const MODEL_SOURCES = ['huggingFace', 'pip', 'githubRelease'] as const
 
 export type ModelSource = (typeof MODEL_SOURCES)[number]

@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { AgentPlatformLogo, type AgentPlatform } from './agentPlatforms'
+import { HarnessTile } from './agentPlatforms'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, errorText, HOSTED_MCP_URL, useSelectedTeam, type ConsentRequestView, type GrantView } from '@/lib/controlApi'
 import { ConsoleLayout, SectionHeading } from './ConsoleLayout'
 import { Spinner, toast } from '@listeningkit/ui'
 import { useErrorToast } from '@/lib/useErrorToast'
 import { localConsole } from '@/lib/consoleMode'
-import { loadLocalAiClients } from './aiClientsData'
+import { loadLocalAiClients, type ConsoleAiClients } from './aiClientsData'
 
 const SCOPE_TEXT: Record<string, string> = {
   'log:read': 'Read your team’s accounts, DMs and chats through your workspace',
@@ -114,7 +114,23 @@ function CopyBlock({ text }: { text: string }) {
   )
 }
 
-const CLIENT_LOGOS: Record<string, AgentPlatform> = { claudeCode: 'claudeCode', codex: 'codex', opencode: 'openCode' }
+function ClientSetup({ client }: { client: ConsoleAiClients['clients'][number] }) {
+  const tabs = [...(client.command ? [{ id: 'command', label: 'Run a command' }] : []), { id: 'config', label: 'Edit the config file' }]
+  const [tab, setTab] = useState(tabs[0].id)
+  const shown = tabs.some((item) => item.id === tab) ? tab : tabs[0].id
+  return <div className="mt-8" data-ai-client-config={client.id}>
+    <SectionHeading title={'Configure for ' + client.label} />
+    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white text-sm leading-6 text-slate-700">
+      <div role="tablist" aria-label={'Ways to set up ' + client.label} className="flex gap-1 border-b border-slate-200 px-3 pt-2">
+        {tabs.map((item) => <button key={item.id} type="button" role="tab" id={`aiClientTab-${item.id}`} aria-selected={shown === item.id} aria-controls={`aiClientPanel-${item.id}`} onClick={() => setTab(item.id)} className={'-mb-px rounded-t-lg border-b-2 px-3 py-2 font-semibold outline-none focus-visible:ring-2 focus-visible:ring-blue-300 ' + (shown === item.id ? 'border-[#2A8CFF] text-slate-900' : 'border-transparent text-slate-500 hover:text-slate-800')}>{item.label}</button>)}
+      </div>
+      <div role="tabpanel" id={`aiClientPanel-${shown}`} aria-labelledby={`aiClientTab-${shown}`} className="p-5">
+        {shown === 'command' && client.command ? <><p className="font-semibold">Run once:</p><CopyBlock text={client.command} /></> : <><p className="font-semibold">Put this in {client.configPath}:</p><CopyBlock text={client.config.trimEnd()} /></>}
+        <p className="mt-3 text-slate-600">{client.note}</p>
+      </div>
+    </div>
+  </div>
+}
 
 function LocalAiClients() {
   const [params, setParams] = useSearchParams()
@@ -123,27 +139,19 @@ function LocalAiClients() {
   if (query.isLoading) return <p className="text-sm text-slate-500">Reading this machine…</p>
   if (query.isError || !query.data) return <p className="text-sm text-slate-600"><button type="button" onClick={() => query.refetch()} className="font-semibold underline">Try again</button></p>
   const clients = query.data.clients
-  const client = clients.find((item) => item.id === params.get('client')) ?? clients[0]
+  const client = clients.find((item) => item.id === params.get('client')) ?? null
   return (
     <section>
       <div role="radiogroup" aria-label="AI client" className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         {clients.map((item) => {
-          const chosen = item.id === client.id
-          return <button key={item.id} type="button" role="radio" aria-checked={chosen} data-ai-client={item.id} onClick={() => setParams({ client: item.id }, { replace: true })} className={'flex items-center gap-3 rounded-2xl border bg-white p-4 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-blue-300 ' + (chosen ? 'border-[#2A8CFF] ring-2 ring-[#2A8CFF]/25' : 'border-slate-200 hover:bg-slate-50')}>
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white">{CLIENT_LOGOS[item.id] ? <AgentPlatformLogo platform={CLIENT_LOGOS[item.id]} /> : null}</span>
-            <span className="min-w-0"><span className="block font-semibold text-slate-900">{item.label}</span><span className="block text-xs text-slate-500">{chosen ? 'Configuring' : 'Configure'}</span></span>
+          const chosen = item.id === client?.id
+          return <button key={item.id} type="button" role="radio" aria-checked={chosen} data-ai-client={item.id} onClick={() => setParams({ client: item.id }, { replace: true })} className={'flex min-w-0 items-center gap-3 rounded-2xl border bg-white p-4 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-blue-300 ' + (chosen ? 'border-[#2A8CFF] ring-2 ring-[#2A8CFF]/25' : 'border-slate-200 hover:bg-slate-50')}>
+            <HarnessTile harness={item.id} label={item.label} />
+            <span className="min-w-0"><span className="block truncate font-semibold text-slate-900">{item.label}</span><span className="block text-xs text-slate-500">{chosen ? 'Configuring' : 'Configure'}</span></span>
           </button>
         })}
       </div>
-      <div className="mt-8" data-ai-client-config={client.id}>
-        <SectionHeading title={'Configure for ' + client.label} />
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 text-sm leading-6 text-slate-700">
-          {client.command ? <><p className="font-semibold">Run once:</p><CopyBlock text={client.command} /></> : null}
-          <p className="mt-3 font-semibold">Or put this in {client.configPath}:</p>
-          <CopyBlock text={client.config.trimEnd()} />
-          <p className="mt-3 text-slate-600">{client.note}</p>
-        </div>
-      </div>
+      {client ? <ClientSetup key={client.id} client={client} /> : <p className="mt-6 text-sm text-slate-500">Pick a client to see how to connect it.</p>}
     </section>
   )
 }
@@ -154,7 +162,7 @@ export function McpConsolePage() {
   const { team } = useSelectedTeam()
   if (localConsole) {
     return (
-      <ConsoleLayout title="AI clients" subtitle="Connect Claude Code, Codex or opencode to log on this machine.">
+      <ConsoleLayout title="AI clients" subtitle="Connect an AI client to log on this machine.">
         <LocalAiClients />
       </ConsoleLayout>
     )

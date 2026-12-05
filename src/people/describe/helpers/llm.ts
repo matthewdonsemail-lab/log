@@ -2,7 +2,8 @@ import { spawn } from 'node:child_process'
 import type { ChildProcess } from 'node:child_process'
 import { createServer } from 'node:net'
 import { join } from 'node:path'
-import { modelByKey } from '../../../models/manifest/index'
+import { localRunAttrs, modelByKey } from '../../../models/manifest/index'
+import { timed } from '../../../observability/timing/index'
 import { placeOf } from '../../../models/store/index'
 import { findRunner } from '../../../models/store/helpers/effects'
 import { LLM_ASK_MS, LLM_CONTEXT, LLM_MAX_TOKENS, LLM_MODEL_KEY, LLM_START_MS, RUNTIME_MODEL_KEY, UNKNOWN_ROLE } from '../types'
@@ -115,7 +116,7 @@ export function llamaLabeller(threads: number, paths: { server: string | null; g
     async ask(bio: string, config: DescriberConfig) {
       await (starting ??= start().catch((error) => (stop(), Promise.reject(error))))
       const started = performance.now()
-      const response = await fetch(`${base}/v1/chat/completions`, {
+      const response = await timed('inference', () => fetch(`${base}/v1/chat/completions`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         signal: AbortSignal.timeout(LLM_ASK_MS),
@@ -131,7 +132,7 @@ export function llamaLabeller(threads: number, paths: { server: string | null; g
           grammar: grammarOf(config),
           chat_template_kwargs: { enable_thinking: false },
         }),
-      })
+      }), localRunAttrs(modelByKey(LLM_MODEL_KEY).id))
       const ms = performance.now() - started
       if (!response.ok) throw new WorkerUnavailable(`describerUnavailable: llama-server answered HTTP ${response.status}: ${(await response.text()).slice(0, 200)}`)
       const body = (await response.json()) as { choices?: { message?: { content?: string } }[] }

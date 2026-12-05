@@ -1,10 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { Spinner } from '@listeningkit/ui'
 import { useErrorToast } from '@/lib/useErrorToast'
 import { ConsoleLayout, SectionHeading } from './ConsoleLayout'
 import { EventLogo } from './EventLogo'
+import { actionText } from './eventsData'
 import { targetKey } from './consoleClient'
 import { loadConsolePlatforms, needsText, type PlatformDetail, type PlatformRow } from './platformsData'
 import { useConsoleTarget } from './useConsoleTarget'
@@ -15,20 +15,32 @@ function Chip({ children, tone = 'slate' }: { children: string; tone?: 'slate' |
 }
 
 function AccountsCell({ row }: { row: PlatformRow }) {
-  if (!row.accounts) return <Link to="/console/connections" className="font-semibold text-[#1B6FD6]">Add an account →</Link>
-  if (row.signedIn < row.accounts) return <span className="inline-flex flex-wrap items-center gap-2">{row.signedIn} of {row.accounts} signed in<Link to="/console/connections" className="font-semibold text-[#1B6FD6]">Sign in →</Link></span>
-  return <span>{row.signedIn} of {row.accounts} signed in</span>
+  if (!row.accounts) return <span className="whitespace-nowrap text-slate-400">No account</span>
+  return <span className="whitespace-nowrap tabular-nums">{row.signedIn} of {row.accounts} signed in</span>
+}
+
+function NextStep({ row }: { row: PlatformRow }) {
+  if (!row.accounts) return <Link to="/console/connections" data-platform-next={row.platform} className="whitespace-nowrap font-semibold text-[#1B6FD6] hover:underline">Add an account</Link>
+  if (row.signedIn < row.accounts) return <Link to="/console/connections" data-platform-next={row.platform} className="whitespace-nowrap font-semibold text-[#1B6FD6] hover:underline">Sign in</Link>
+  return null
+}
+
+function Legend() {
+  return <dl className="grid gap-x-6 gap-y-1.5 text-sm text-slate-600 sm:grid-cols-[auto_1fr]" data-platforms-legend>
+    <dt className="font-semibold text-slate-800">Account actions</dt><dd>Need a signed-in account. log runs them as that account.</dd>
+    <dt className="font-semibold text-slate-800">Cookies needed</dt><dd>The parts of a sign-in log keeps for each account, so it stays signed in.</dd>
+    <dt className="font-semibold text-slate-800">Public reads</dt><dd>Need no account. Each read is paid from your treg balance.</dd>
+  </dl>
 }
 
 function Detail({ detail }: { detail: PlatformDetail }) {
-  const needed = needsText(detail.session)
   return <div className="mt-6 grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-2" data-platform-detail={detail.platform}>
     <section className="min-w-0 rounded-xl border border-slate-200 bg-white">
-      <header className="border-b border-slate-200 px-4 py-3"><h2 className="text-base font-semibold text-slate-900">{detail.label}: account actions ({detail.actions.length})</h2><p className="mt-1 text-sm text-slate-600">Each acts as a connected account and needs its {needed.length ? needed.join(', ') : 'session'}.</p></header>
-      <ul className="max-h-[32rem] divide-y divide-slate-100 overflow-y-auto">{detail.actions.map((action) => <li key={action.tool} className="flex flex-wrap items-center gap-2 px-4 py-2.5 text-sm"><code className="font-semibold text-slate-900">{action.tool}</code><Chip tone={action.effect === 'read' ? 'slate' : 'amber'}>{action.effect}</Chip>{action.fills ? <span className="text-slate-500">does {action.fills}</span> : null}</li>)}</ul>
+      <header className="border-b border-slate-200 px-4 py-3"><h2 className="text-base font-semibold text-slate-900">{detail.label}: account actions ({detail.actions.length})</h2></header>
+      <ul className="max-h-[32rem] divide-y divide-slate-100 overflow-y-auto">{detail.actions.map((action) => <li key={action.tool} className="flex flex-wrap items-center gap-2 px-4 py-2.5 text-sm"><code className="font-semibold text-slate-900">{action.tool}</code><Chip tone={action.effect === 'read' ? 'slate' : 'amber'}>{action.effect}</Chip><span className="text-slate-500">{actionText(action)}</span></li>)}</ul>
     </section>
     <section className="min-w-0 rounded-xl border border-slate-200 bg-white">
-      <header className="border-b border-slate-200 px-4 py-3"><h2 className="text-base font-semibold text-slate-900">{detail.label}: public reads ({detail.reads.length})</h2><p className="mt-1 text-sm text-slate-600">No account needed. Each is paid from the treg balance.</p></header>
+      <header className="border-b border-slate-200 px-4 py-3"><h2 className="text-base font-semibold text-slate-900">{detail.label}: public reads ({detail.reads.length})</h2></header>
       {detail.reads.length ? <ul className="max-h-[32rem] divide-y divide-slate-100 overflow-y-auto">{detail.reads.map((read) => <li key={read.capability} className="px-4 py-2.5 text-sm">
         <div className="flex flex-wrap items-center gap-2"><code className="font-semibold text-slate-900">{read.capability}</code>{read.thing ? <Chip tone="blue">{read.thing}</Chip> : null}</div>
         {read.identity.length ? <p className="mt-1 text-slate-600">Asked by {read.identity.map((way) => way.join(' + ')).join(' or ')}</p> : null}
@@ -40,34 +52,41 @@ function Detail({ detail }: { detail: PlatformDetail }) {
 
 export function PlatformsPage() {
   const { target } = useConsoleTarget()
-  const [picked, setPicked] = useState<string | null>(null)
+  const [params, setParams] = useSearchParams()
+  const picked = params.get('platform')
+  const setPicked = (platform: string | null) => setParams(platform ? { platform } : {}, { replace: true })
   const query = useQuery({ queryKey: ['consolePlatforms', targetKey(target), picked], queryFn: ({ signal }) => loadConsolePlatforms(target!, picked, signal), enabled: Boolean(target), retry: false, refetchOnWindowFocus: false, placeholderData: (previous) => previous })
   useErrorToast(query.isError, query.error, 'Could not load what log can do on each platform.')
   const rows = query.data?.platforms ?? []
   return <ConsoleLayout title="Platforms" subtitle="What log can do and read on each platform, and what each needs.">
-    <div className="mb-4 flex flex-wrap items-center gap-3 text-sm text-slate-600">
-      <span className="inline-flex items-center gap-2"><Chip tone="amber">account action</Chip>needs that account's cookies</span>
-      <span className="inline-flex items-center gap-2"><Chip tone="blue">public read</Chip>no account, paid from the treg balance</span>
-    </div>
     {query.isError ? <div className="mb-4 rounded-lg border border-slate-200 bg-white p-4 text-sm text-slate-600"><button type="button" onClick={() => query.refetch()} className="font-semibold underline">Try again</button></div> : null}
     <SectionHeading title="Platforms" count={rows.length} />
     <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white" aria-busy={query.isLoading}>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[880px] text-left text-sm">
+        <table className="w-full min-w-[1080px] table-fixed text-left text-sm">
           <caption className="sr-only">Platforms, with their account actions and public reads</caption>
-          <thead className="border-y border-slate-200 bg-slate-50 text-slate-500"><tr>{['Platform', 'Accounts', 'Account actions', 'Cookies needed', 'Public reads', 'Things you can read'].map((label, index) => <th key={label} scope="col" className={(index === 0 ? 'px-5' : 'px-4') + ' py-3 font-medium'}>{label}</th>)}</tr></thead>
+          <thead className="whitespace-nowrap border-y border-slate-200 bg-slate-50 text-slate-500"><tr>
+            <th scope="col" className="w-[16%] px-5 py-3 font-medium">Platform</th>
+            <th scope="col" className="w-[13%] px-4 py-3 font-medium">Accounts</th>
+            <th scope="col" className="w-[14%] px-4 py-3 font-medium">Account actions</th>
+            <th scope="col" className="w-[15%] px-4 py-3 font-medium">Cookies needed</th>
+            <th scope="col" className="w-[10%] px-4 py-3 font-medium">Public reads</th>
+            <th scope="col" className="w-[20%] px-4 py-3 font-medium">Things you can read</th>
+            <th scope="col" className="w-[12%] px-5 py-3 text-right font-medium">Next step</th>
+          </tr></thead>
           <tbody className="divide-y divide-slate-100">{rows.map((row) => <tr key={row.platform} className={`transition-colors hover:bg-slate-50/60 ${picked === row.platform ? 'bg-blue-50/60' : ''}`}>
-            <th scope="row" className="px-5 py-4 font-normal"><button type="button" aria-pressed={picked === row.platform} onClick={() => setPicked(picked === row.platform ? null : row.platform)} className="inline-flex items-center gap-3 rounded font-semibold text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-blue-400"><span className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white"><EventLogo platform={row.platform} /></span>{row.label}</button></th>
+            <th scope="row" className="px-5 py-4 font-normal"><button type="button" aria-pressed={picked === row.platform} onClick={() => setPicked(picked === row.platform ? null : row.platform)} className="flex min-w-0 max-w-full items-center gap-3 rounded text-left font-semibold text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-blue-400"><span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center text-slate-700"><EventLogo platform={row.platform} /></span><span className="truncate">{row.label}</span></button></th>
             <td className="px-4 py-4 text-slate-700"><AccountsCell row={row} /></td>
-            <td className="whitespace-nowrap px-4 py-4 tabular-nums text-slate-700">{row.actions} <span className="text-slate-500">({row.writes} change something)</span></td>
-            <td className="px-4 py-4"><span className="flex flex-wrap gap-1">{needsText(row.session).map((item) => <Chip key={item}>{item}</Chip>)}</span></td>
-            <td className="px-4 py-4 tabular-nums text-slate-700">{row.reads || '—'}</td>
-            <td className="px-4 py-4 text-slate-600">{row.things.join(', ') || '—'}</td>
+            <td className="whitespace-nowrap px-4 py-4 tabular-nums text-slate-700">{row.actions} <span className="text-slate-500">({row.writes} change)</span></td>
+            <td className="truncate px-4 py-4 text-slate-700" title={needsText(row.session).join(', ')}>{needsText(row.session).join(', ') || '—'}</td>
+            <td className="whitespace-nowrap px-4 py-4 tabular-nums text-slate-700">{row.reads || '—'}</td>
+            <td className="truncate px-4 py-4 text-slate-600" title={row.things.join(', ')}>{row.things.join(', ') || '—'}</td>
+            <td className="px-5 py-4 text-right"><NextStep row={row} /></td>
           </tr>)}</tbody>
         </table>
         {!rows.length ? query.isLoading ? <Spinner className="min-h-0 py-10" label="Reading the platforms" /> : <p role="status" className="p-10 text-center text-sm text-slate-600">{!target ? 'Platforms show while your workspace is connected.' : 'No platforms to show.'}</p> : null}
       </div>
-      {query.data ? <div className="border-t border-slate-200 px-4 py-3 text-sm text-slate-600">Pick a platform to see every action and read. Public reads come from {query.data.treg.repo} at {query.data.treg.commit.slice(0, 7)}.</div> : null}
+      {query.data ? <div className="space-y-3 border-t border-slate-200 px-5 py-4"><Legend /><p className="text-sm text-slate-500">Pick a platform to see every action and read. Public reads come from {query.data.treg.repo} at {query.data.treg.commit.slice(0, 7)}.</p></div> : null}
     </div>
     {picked && query.data?.detail?.platform === picked ? <Detail detail={query.data.detail} /> : picked && query.isFetching ? <Spinner className="min-h-0 py-10" label="Reading the platform" /> : null}
   </ConsoleLayout>

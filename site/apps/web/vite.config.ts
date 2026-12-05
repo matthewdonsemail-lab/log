@@ -10,7 +10,7 @@ const localConsoleApi = process.env.LOG_CONSOLE_API
 const localConsoleProxy = localConsoleApi ? { '/api/console': { target: localConsoleApi, changeOrigin: false } } : {}
 
 export default defineConfig({
-  plugins: [react(), consoleEvents(), ...(localConsoleApi ? [localConsoleMode()] : [])],
+  plugins: [react(), ...(localConsoleApi ? [localConsoleMode()] : [consoleEvents()])],
   define: {
     __BUILD_DATE__: JSON.stringify(new Date().toISOString().slice(0, 10)),
   },

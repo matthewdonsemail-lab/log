@@ -1,6 +1,8 @@
 import { join } from 'node:path'
 import { EMBED_DIMENSIONS, EMBED_MODEL, EMBEDDER_UNAVAILABLE } from '../types'
 import type { Embedder } from '../types'
+import { localRunAttrs } from '../../../models/manifest/index'
+import { timed } from '../../../observability/timing/index'
 
 type Worker = { send(texts: string[]): Promise<Float32Array[]>; stop(): void }
 
@@ -67,7 +69,8 @@ export function localEmbedder(model = EMBED_MODEL, dimensions = EMBED_DIMENSIONS
     async embed(texts) {
       if (!texts.length) return []
       worker ??= startWorker(model)
-      return worker.send(texts)
+      const running = worker
+      return timed('inference', () => running.send(texts), localRunAttrs(model))
     },
     stop() {
       worker?.stop()

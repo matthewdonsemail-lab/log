@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url'
-import { modelByKey } from '../../../models/manifest/index'
+import { localRunAttrs, modelByKey } from '../../../models/manifest/index'
+import { timed } from '../../../observability/timing/index'
 import { placeOf } from '../../../models/store/index'
 import { CLASSIFIER_MODEL_KEY, CLASSIFY_ASK_MS, CLASSIFY_BATCH, CLASSIFY_START_MS, CLASSIFY_THRESHOLD } from '../types'
 import type { Classifier, ClassifierRow, DescriberConfig } from '../types'
@@ -21,7 +22,7 @@ export function gliner2Classifier(threads: number, modelDir: string | null = pla
     model: `classifier@${modelHashOf(CLASSIFIER_MODEL_KEY)}`,
     async classify(texts: string[], config: DescriberConfig) {
       if (!texts.length) return { rows: [], ms: 0 }
-      const answer = await worker.ask({ texts, labels: config.labels, extract: config.extract, batchSize: CLASSIFY_BATCH, threshold: CLASSIFY_THRESHOLD }, CLASSIFY_ASK_MS)
+      const answer = await timed('inference', () => worker.ask({ texts, labels: config.labels, extract: config.extract, batchSize: CLASSIFY_BATCH, threshold: CLASSIFY_THRESHOLD }, CLASSIFY_ASK_MS), localRunAttrs(modelByKey(CLASSIFIER_MODEL_KEY).id))
       if (!answer.ok || !Array.isArray(answer.rows)) throw new WorkerUnavailable(`describerUnavailable: ${String(answer.error ?? 'the classifier gave no rows')}`)
       return { rows: answer.rows as ClassifierRow[], ms: Number(answer.ms ?? 0) }
     },

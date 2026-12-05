@@ -5,7 +5,8 @@ import { ConsoleLayout } from './ConsoleLayout'
 import { Spinner } from '@listeningkit/ui'
 import { useErrorToast } from '@/lib/useErrorToast'
 import { EventLogo } from './EventLogo'
-import { platformLabel, loadConsoleEvents, eventDuration, eventTime, type ConsoleEvent } from './eventsData'
+import { Link } from 'react-router-dom'
+import { actionText, platformLabel, loadConsoleEvents, eventDuration, eventTime, modelLabel, type ConsoleEvent } from './eventsData'
 import { targetKey } from './consoleClient'
 import { useConsoleTarget } from './useConsoleTarget'
 
@@ -20,9 +21,12 @@ function EventDetails({ event, onClose }: { event: ConsoleEvent; onClose: () => 
   const fields = [
     ['Time (UTC)', eventTime(event.time)],
     ['Event type', event.kind],
+    ...(event.action ? [['Action', event.action.tool], ['What it does', actionText(event.action)]] : []),
     ...(event.platform ? [['Platform', platformLabel(event.platform)]] : []),
     ['Duration', eventDuration(event.durationMs)],
     ...(event.model ? [['Model', event.model]] : []),
+    ...(event.provider === 'local' ? [['Runs', 'On this machine']] : []),
+    ...(event.purpose ? [['Purpose', event.purpose]] : []),
     ...(event.usage?.type === 'tokens' ? [['Input tokens', event.usage.input.toLocaleString()], ['Output tokens', event.usage.output.toLocaleString()]] : []),
     ...(event.usage?.type === 'balance' ? [['Balance', `$${event.usage.amount.toFixed(4)}`]] : []),
   ]
@@ -45,7 +49,7 @@ export function EventsPage() {
   const [filterOpen, setFilterOpen] = useState(false)
   const { refs, floatingStyles, context } = useFloating({ open: filterOpen, onOpenChange: setFilterOpen, placement: 'bottom-start', strategy: 'fixed', middleware: [offset(8), flip(), shift({ padding: 12 })], whileElementsMounted: autoUpdate })
   const { getReferenceProps, getFloatingProps } = useInteractions([useClick(context), useDismiss(context), useRole(context, { role: 'dialog' })])
-  const filtered = useMemo(() => (query.data?.events ?? []).filter((event) => (tab === 'firehose' || event.type === 'inference') && (status === 'all' || event.status === status) && `${event.kind} ${event.model ?? ''} ${event.platform ? platformLabel(event.platform) : ''}`.toLowerCase().includes(search.trim().toLowerCase())), [query.data, tab, status, search])
+  const filtered = useMemo(() => (query.data?.events ?? []).filter((event) => (tab === 'firehose' || event.type === 'inference') && (status === 'all' || event.status === status) && `${event.kind} ${event.model ?? ''} ${event.action?.tool ?? ''} ${event.platform ? platformLabel(event.platform) : ''}`.toLowerCase().includes(search.trim().toLowerCase())), [query.data, tab, status, search])
   const pageSize = 12
   const rows = filtered.slice(page * pageSize, (page + 1) * pageSize)
   const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize))
@@ -70,8 +74,8 @@ export function EventsPage() {
           <tbody className="divide-y divide-slate-100">{rows.map((event) => <tr key={event.id} className="transition-colors hover:bg-blue-50/40">
             <td className="whitespace-nowrap px-4 py-3 text-slate-600"><time dateTime={new Date(event.time).toISOString()}>{eventTime(event.time)}</time></td>
             <td className="px-4 py-3"><EventStatus status={event.status} /></td>
-            {tab === 'firehose' ? <td className="px-4 py-3 font-medium text-slate-700">{event.platform ? <span className="inline-flex items-center gap-2"><EventLogo platform={event.platform} />{platformLabel(event.platform)}</span> : '—'}</td> : null}
-            <td className="px-4 py-3"><button type="button" onClick={() => setSelected(event)} aria-label={`Inspect ${event.kind} at ${eventTime(event.time)}`} className="flex items-center gap-3 rounded text-left text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-blue-400"><EventLogo model={event.model} /><span><span className="block font-semibold">{tab === 'inference' ? event.model : event.kind}</span><span className="mt-0.5 block text-slate-500">{event.type === 'inference' ? event.model : 'Event journal'}</span></span></button></td>
+            {tab === 'firehose' ? <td className="px-4 py-3 font-medium text-slate-700">{event.platform ? <Link to={`/console/platforms?platform=${encodeURIComponent(event.platform)}`} title={`Every action log has on ${platformLabel(event.platform)}`} className="inline-flex items-center gap-2 whitespace-nowrap rounded hover:text-[#1B6FD6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"><EventLogo platform={event.platform} />{platformLabel(event.platform)}</Link> : '—'}</td> : null}
+            <td className="px-4 py-3"><button type="button" onClick={() => setSelected(event)} aria-label={`Inspect ${event.kind} at ${eventTime(event.time)}`} className="flex items-center gap-3 rounded text-left text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-blue-400"><EventLogo provider={event.provider} /><span className="min-w-0"><span className={`block font-semibold ${event.action ? 'font-mono text-[13px]' : ''} break-words`}>{event.action ? event.action.tool : tab === 'inference' && event.model ? event.model : event.kind}</span><span className="mt-0.5 block text-slate-500">{event.action ? actionText(event.action) : event.type === 'inference' ? (tab === 'inference' ? modelLabel(event) : event.provider === 'local' ? `${event.model}, run locally` : event.model) : 'Event journal'}</span></span></button></td>
             <td className="px-4 py-3 text-slate-600">Workspace</td>
             <td className="whitespace-nowrap px-4 py-3 text-right font-medium tabular-nums text-slate-900">{eventDuration(event.durationMs)}</td>
             <td className="whitespace-nowrap px-4 py-3 text-right font-medium tabular-nums text-slate-900">{event.usage?.type === 'tokens' ? `${(event.usage.input + event.usage.output).toLocaleString()} tokens` : event.usage?.type === 'balance' ? `$${event.usage.amount.toFixed(4)} balance` : '—'}</td>

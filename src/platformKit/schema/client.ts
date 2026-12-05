@@ -155,6 +155,10 @@ export function schemaView(schema: PlatformSchema): PlatformSchemaView {
   return { platform: schema.platform, label: PLATFORM_LABELS[schema.platform], session, treg: { repo: schema.treg.repo, commit: schema.treg.commit, platform: schema.treg.platform ?? null }, actions, reads };
 }
 
+export function schemaActionIndex(schemas: readonly PlatformSchema[] = loadPlatformSchemas()): Map<string, { tool: string; platform: Platform; effect: string; fills: string | null }> {
+  return new Map(schemas.flatMap((schema) => schema.actions.map((action) => [action.tool, { tool: action.tool, platform: schema.platform, effect: action.effect, fills: action.fills ?? null }] as const)))
+}
+
 export function thingsOf(view: PlatformSchemaView): string[] {
   return [...new Set(view.reads.flatMap((read) => (read.thing ? [read.thing] : [])))].sort();
 }

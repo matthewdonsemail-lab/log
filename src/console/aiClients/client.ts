@@ -1,9 +1,14 @@
 import { configPathIn, logMcpCommand, mergeConfig, opencodeConfigDir, PACKAGE_ROOT, SERVER } from "../../agentHooks/opencode/index.ts";
+import { HARNESSES } from "../../agentHooks/harness/index.ts";
 import { AI_CLIENTS } from "./types.ts";
 import type { AiClientId, ConsoleAiClient, ConsoleAiClients } from "./types.ts";
 
 export function shellWord(word: string): string {
   return /^[\w@%+=:,./\\-]+$/.test(word) ? word : `"${word.replace(/(["\\$`])/g, "\\$1")}"`;
+}
+
+export function harnessLabel(id: AiClientId): string {
+  return HARNESSES.find((harness) => harness.id === id)?.label ?? id;
 }
 
 export function aiClientConfigs(server: readonly string[], opencodePath: string = configPathIn(opencodeConfigDir())): ConsoleAiClient[] {
@@ -12,7 +17,7 @@ export function aiClientConfigs(server: readonly string[], opencodePath: string 
   return [
     {
       id: "claudeCode",
-      label: "Claude Code",
+      label: harnessLabel("claudeCode"),
       command: `claude mcp add ${SERVER} -- ${line}`,
       configPath: ".mcp.json in a project, or the user config `claude mcp add` writes",
       config: `${JSON.stringify({ mcpServers: { [SERVER]: { command, args } } }, null, 2)}\n`,
@@ -20,7 +25,7 @@ export function aiClientConfigs(server: readonly string[], opencodePath: string 
     },
     {
       id: "codex",
-      label: "Codex",
+      label: harnessLabel("codex"),
       command: `codex mcp add ${SERVER} -- ${line}`,
       configPath: "~/.codex/config.toml",
       config: `[mcp_servers.${SERVER}]\ncommand = ${JSON.stringify(command)}\nargs = [${args.map((arg) => JSON.stringify(arg)).join(", ")}]\n`,
@@ -28,7 +33,7 @@ export function aiClientConfigs(server: readonly string[], opencodePath: string 
     },
     {
       id: "opencode",
-      label: "opencode",
+      label: harnessLabel("opencode"),
       command: null,
       configPath: opencodePath,
       config: mergeConfig("", [...server]).text,

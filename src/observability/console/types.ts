@@ -1,11 +1,20 @@
+export const MODEL_PROVIDERS = ['subq', 'jev', 'local'] as const
+
+export type ModelProvider = (typeof MODEL_PROVIDERS)[number]
+
+export type ConsoleAction = { tool: string; platform: string; effect: string; fills: string | null }
+
 export type ConsoleEvent = {
   id: string
   type: 'event' | 'inference'
   time: number
   status: 'recorded' | 'succeeded' | 'failed' | 'unknown'
   kind: string
-  model: 'SubQ' | 'Jev' | null
-  platform: 'facebook' | 'twitter' | 'discord' | 'slack' | 'instagram' | 'reddit' | 'linkedin' | null
+  model: string | null
+  provider: ModelProvider | null
+  purpose: string | null
+  action: { tool: string; effect: string; fills: string | null } | null
+  platform: string | null
   durationMs: number | null
   usage: { type: 'tokens'; input: number; output: number } | { type: 'balance'; amount: number } | null
 }
