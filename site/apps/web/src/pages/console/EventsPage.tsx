@@ -19,7 +19,7 @@ const BY_TONE: Record<NonNullable<ConsoleEvent['by']>, string> = { you: 'border-
 const STATUSES = ['succeeded', 'recorded', 'unknown', 'failed'] as const
 const DOERS = ['you', 'log', 'them'] as const
 
-function EventStatus({ status }: { status: ConsoleEvent['status'] }) {
+export function EventStatus({ status }: { status: ConsoleEvent['status'] }) {
   return <span data-event-status={status} className={`${PILL} ${STATUS_TONE[status]}`}><span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-current" />{STATUS_TEXT[status]}</span>
 }
 

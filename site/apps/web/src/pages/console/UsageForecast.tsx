@@ -10,7 +10,8 @@ const config = { usage: { label: 'Calls', color: 'brand' } } as const
 const margins = { top: 26, left: 62, bottom: 38, right: 18 }
 const dayMs = 86400000
 const count = (value: number) => Math.round(value).toLocaleString()
-type UsagePoint = { label: string; start: string; usage: number; daily: number; failed: number | null; forecast: boolean }
+const FAILED = '#DC2626'
+type UsagePoint = { label: string; start: string; usage: number; daily: number; failed: number | null; failedTotal: number | null; forecast: boolean }
 
 function UsageTooltip({ data }: { data: UsagePoint[] }) {
   const chart = useChartPart('UsageTooltip')
@@ -20,7 +21,8 @@ function UsageTooltip({ data }: { data: UsagePoint[] }) {
   return <div className="pointer-events-none absolute top-2 z-30 w-56 rounded-xl border border-slate-200 bg-white p-3 shadow-lg" style={{ left: Math.max(4, Math.min(chart.plot.width + margins.left + margins.right - 228, chart.xCenter(chart.hoverIndex ?? 0) + margins.left + 14)) }}>
     <p className="mb-3 text-sm font-semibold text-slate-600">{date}</p>
     <div className="flex items-center gap-2 text-sm font-semibold text-slate-900"><span className="h-4 w-1 rounded-full bg-[#2A8CFF]" /><span>{point.forecast ? 'Forecast' : 'Calls so far'}</span><span className="ml-auto tabular-nums">{count(point.usage)}</span></div>
-    <dl className="ml-3 mt-2 space-y-1.5 text-sm text-slate-600"><div className="flex justify-between gap-3"><dt>{point.forecast ? 'Projected that day' : 'That day'}</dt><dd className="tabular-nums">{count(point.daily)}</dd></div>{point.failed !== null ? <div className="flex justify-between"><dt>Failed that day</dt><dd className="tabular-nums">{count(point.failed)}</dd></div> : null}</dl>
+    <dl className="ml-3 mt-2 space-y-1.5 text-sm text-slate-600"><div className="flex justify-between gap-3"><dt>{point.forecast ? 'Projected that day' : 'That day'}</dt><dd className="tabular-nums">{count(point.daily)}</dd></div></dl>
+    {point.failedTotal !== null ? <><div className="mt-3 flex items-center gap-2 text-sm font-semibold text-slate-900"><span className="h-4 w-1 rounded-full" style={{ background: FAILED }} /><span>Failed so far</span><span className="ml-auto tabular-nums" style={{ color: FAILED }}>{count(point.failedTotal)}</span></div><dl className="ml-3 mt-2 text-sm text-slate-600"><div className="flex justify-between gap-3"><dt>Failed that day</dt><dd className="tabular-nums">{count(point.failed ?? 0)}</dd></div></dl></> : null}
   </div>
 }
 UsageTooltip.chartLayer = 'dom' as const
@@ -60,13 +62,28 @@ function ForecastMarkers({ data, actualEnd, activeIndex }: { data: UsagePoint[];
   </g>
 }
 
+function FailedLine({ data, actualEnd, activeIndex }: { data: UsagePoint[]; actualEnd: number; activeIndex: number | null }) {
+  const chart = useChartPart('FailedLine')
+  if (!chart.ready) return null
+  const actual = data.slice(0, actualEnd + 1)
+  const last = actual[actualEnd]
+  const active = activeIndex !== null && activeIndex <= actualEnd ? data[activeIndex] : null
+  return <g data-failed-line style={{ color: FAILED }}>
+    <path d={actual.map((point, index) => `${index ? 'L' : 'M'}${chart.xCenter(index)},${chart.y(point.failedTotal ?? 0)}`).join(' ')} fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinejoin="round" strokeLinecap="round" />
+    {last ? <circle cx={chart.xCenter(actualEnd)} cy={chart.y(last.failedTotal ?? 0)} r={3} fill="white" stroke="currentColor" strokeWidth={1.5} /> : null}
+    {active && activeIndex !== null ? <circle cx={chart.xCenter(activeIndex)} cy={chart.y(active.failedTotal ?? 0)} r={4.5} fill="white" stroke="currentColor" strokeWidth={2} /> : null}
+  </g>
+}
+
 export function UsageForecast({ summary }: { summary: UsageSummary }) {
   const [activeIndex, setActiveIndex] = useState<number | null>(null)
   const { data, actualEnd, average } = useMemo(() => {
     let cumulative = 0
+    let failedTotal = 0
     const points: UsagePoint[] = summary.buckets.map((bucket) => {
       cumulative += bucket.calls
-      return { label: new Date(bucket.start).toLocaleDateString('en', { month: 'short', day: 'numeric', timeZone: 'UTC' }), start: bucket.start, usage: cumulative, daily: bucket.calls, failed: bucket.failed, forecast: false }
+      failedTotal += bucket.failed
+      return { label: new Date(bucket.start).toLocaleDateString('en', { month: 'short', day: 'numeric', timeZone: 'UTC' }), start: bucket.start, usage: cumulative, daily: bucket.calls, failed: bucket.failed, failedTotal, forecast: false }
     })
     const actualEnd = points.length - 1
     const completed = summary.buckets.slice(0, -1).slice(-7)
@@ -74,23 +91,23 @@ export function UsageForecast({ summary }: { summary: UsageSummary }) {
     const lastStart = Date.parse(points[actualEnd]?.start ?? summary.to)
     for (let index = 1; index <= 7; index++) {
       const date = new Date(lastStart + dayMs * index)
-      points.push({ label: date.toLocaleDateString('en', { month: 'short', day: 'numeric', timeZone: 'UTC' }), start: date.toISOString(), usage: Math.round(cumulative + average * index), daily: Math.round(average), failed: null, forecast: true })
+      points.push({ label: date.toLocaleDateString('en', { month: 'short', day: 'numeric', timeZone: 'UTC' }), start: date.toISOString(), usage: Math.round(cumulative + average * index), daily: Math.round(average), failed: null, failedTotal: null, forecast: true })
     }
     return { data: points, actualEnd, average }
   }, [summary])
   const futureFraction = 1 - actualEnd / (data.length - 1)
   return <div className="min-w-0 rounded-xl bg-white p-5 sm:p-6">
     <div className="text-2xl font-bold tracking-tight text-[#0D2A4C]">{count(summary.totals.calls)} calls</div>
-    <p className="mt-1 text-sm leading-6 text-slate-600">Last 30 days · <span className="font-semibold text-[#2A8CFF]">{count(summary.totals.failed)} failed</span></p>
-    {summary.totals.calls && actualEnd >= 0 ? <div className="relative mt-3 h-64 min-w-0" role="img" aria-label={`${count(summary.totals.calls)} recorded calls, with a seven day forecast based on the previous seven completed days.`}>
+    <p className="mt-1 text-sm leading-6 text-slate-600">Last 30 days · <span className="font-semibold" style={{ color: FAILED }}>{count(summary.totals.failed)} failed</span></p>
+    {summary.totals.calls && actualEnd >= 0 ? <div className="relative mt-3 h-64 min-w-0" role="img" aria-label={`${count(summary.totals.calls)} recorded calls and ${count(summary.totals.failed)} failed, with a seven day forecast based on the previous seven completed days.`}>
       <AreaChart data={data} config={config} margins={margins} bloom="off" onHoverChange={setActiveIndex}>
         <Grid /><YAxis className="fill-current text-sm text-slate-600" tickFormatter={(value) => new Intl.NumberFormat('en', { notation: 'compact' }).format(value)} /><UsageTooltip data={data} /><UsageDateAxis data={data} actualEnd={actualEnd} />
-        <Area dataKey="usage" variant="hatched" strokeVariant="dashed" /><ForecastMarkers data={data} actualEnd={actualEnd} activeIndex={activeIndex} />
+        <Area dataKey="usage" variant="hatched" strokeVariant="dashed" /><ForecastMarkers data={data} actualEnd={actualEnd} activeIndex={activeIndex} /><FailedLine data={data} actualEnd={actualEnd} activeIndex={activeIndex} />
       </AreaChart>
       <div aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ clipPath: `inset(0 calc(${futureFraction * 100}% - ${futureFraction * (margins.left + margins.right) - margins.right}px) 0 0)` }}>
-        <AreaChart data={data} config={config} margins={margins} bloom="off" interactive={false}><Area dataKey="usage" variant="gradient" /><ForecastMarkers data={data} actualEnd={actualEnd} activeIndex={activeIndex} /></AreaChart>
+        <AreaChart data={data} config={config} margins={margins} bloom="off" interactive={false}><Area dataKey="usage" variant="gradient" /><ForecastMarkers data={data} actualEnd={actualEnd} activeIndex={activeIndex} /><FailedLine data={data} actualEnd={actualEnd} activeIndex={activeIndex} /></AreaChart>
       </div>
     </div> : <div className="flex h-64 items-center justify-center text-sm text-slate-600">No calls recorded in the last 30 days.</div>}
-    <div className="mt-2 flex flex-wrap items-center justify-between gap-3 text-sm text-slate-600"><span>Averaging <strong className="text-[#0D2A4C]">{count(average)} calls</strong> a day over the last 7 completed days</span><div className="flex gap-3"><span><span className="mr-1 text-[#2A8CFF]">━</span>Calls</span><span><span className="mr-1 text-[#2A8CFF]">┄</span>7-day forecast</span></div></div>
+    <div className="mt-2 flex flex-wrap items-center justify-between gap-3 text-sm text-slate-600"><span>Averaging <strong className="text-[#0D2A4C]">{count(average)} calls</strong> a day over the last 7 completed days</span><div className="flex gap-3"><span><span className="mr-1 text-[#2A8CFF]">━</span>Calls</span><span><span className="mr-1 text-[#2A8CFF]">┄</span>7-day forecast</span><span><span className="mr-1" style={{ color: FAILED }}>━</span>Failed</span></div></div>
   </div>
 }
