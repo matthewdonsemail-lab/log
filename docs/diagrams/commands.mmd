@@ -55,6 +55,7 @@ flowchart TB
     c_clone["clone"]
     c_transcribe["transcribe"]
     c_new["new"]
+    c_platform["platform"]
     c_saidBy["saidBy"]
   end
   subgraph g_byArgument["Platform named first"]
@@ -387,6 +388,8 @@ flowchart TB
   c_twitterQueue --> live
   cli --> c_new
   mcp --> c_new
+  cli --> c_platform
+  mcp --> c_platform
   cli --> c_redditSession
   mcp --> c_redditSession
   cli --> c_redditRead

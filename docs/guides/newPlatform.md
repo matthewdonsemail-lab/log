@@ -25,6 +25,7 @@ Each tool's own description carries its full usage, notes, live line and rules; 
 | `toolHealth` | Which tools are used, fail or went stale, with a fix per flag | `log tool health [--days <n>] [--json]` |
 | `newPlatform` | Make a new platform's session, command, MCP tool, engine and docs… | `log new platform <name> [--label <shown name>] [--accountPlatform <ENUM>] [--library <vendor/folder>] [--sessionCookies <a,b>] [--cookieDomain <.site.com>] [--hosts <a.com,b.com>] [--home <https://…>] [--noProxy] [--noBrowser] [--apply] [--json]` |
 | `newPlatformLive` | Make a new platform's session, command, MCP tool…, live on the platform | `log new platform <name> [--label <shown name>] [--accountPlatform <ENUM>] [--library <vendor/folder>] [--sessionCookies <a,b>] [--cookieDomain <.site.com>] [--hosts <a.com,b.com>] [--home <https://…>] [--noProxy] [--noBrowser] [--apply] [--json]` |
+| `platformSchema` | What log can do and read on a platform | `log platform schema [<platform>] [--thing <name>] [--json]` |
 
 ## The work, step by step: layout
 
