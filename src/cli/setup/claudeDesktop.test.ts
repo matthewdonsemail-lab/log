@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { CLAUDE_DESKTOP_SERVER, claudeDesktopDeps, installClaudeDesktop, setupClaudeDesktopStep } from "./helpers/index.ts";
+import { join } from "node:path";
+import { CLAUDE_DESKTOP_BACKUPS_KEPT, CLAUDE_DESKTOP_SERVER, claudeDesktopDeps, claudeDesktopServer, installClaudeDesktop, mainCheckout, pruneClaudeDesktopBackups, setupClaudeDesktopStep } from "./helpers/index.ts";
 
 const original = { ...claudeDesktopDeps };
 afterEach(() => Object.assign(claudeDesktopDeps, original));
@@ -55,6 +56,41 @@ describe("log setup puts the live browser card's server in Claude desktop's own 
     const dry = stub({ "claude_desktop_config.json": "{}" }, ["claude_store1"]);
     expect(installClaudeDesktop(true)?.changed.length).toBe(1);
     expect(dry.written).toEqual({});
+  });
+
+  test("setup run from a worktree points Claude desktop at the main checkout, so deleting the worktree never breaks logView", () => {
+    const main = join("C:", "repos", "log");
+    const worktree = join("C:", "Temp", "fiverrDocsWt");
+    const gitDir = join(main, ".git", "worktrees", "fiverrDocsWt");
+    const files: Record<string, string> = { [join(worktree, ".git")]: `gitdir: ${gitDir}\n`, [join(gitDir, "commondir")]: "../..\n" };
+    claudeDesktopDeps.read = (path) => files[path] ?? null;
+    claudeDesktopDeps.exists = (path) => path === join(main, "bin", "logMcp.ts") || path === join(worktree, "bin", "logMcp.ts");
+    claudeDesktopDeps.checkout = () => worktree;
+    claudeDesktopDeps.runtime = () => "C:/bun.exe";
+    expect(mainCheckout(worktree)).toBe(main);
+    expect(claudeDesktopServer()).toEqual({ command: "C:/bun.exe", args: [join(main, "bin", "logMcp.ts")] });
+    expect(mainCheckout(main)).toBe(main);
+  });
+
+  test("a worktree whose main checkout has no logMcp.ts keeps its own, and a checkout without one gives nothing", () => {
+    const worktree = join("C:", "wt");
+    const gitDir = join("C:", "gone", ".git", "worktrees", "wt");
+    claudeDesktopDeps.read = (path) => (path === join(worktree, ".git") ? `gitdir: ${gitDir}` : null);
+    claudeDesktopDeps.exists = (path) => path === join(worktree, "bin", "logMcp.ts");
+    claudeDesktopDeps.checkout = () => worktree;
+    claudeDesktopDeps.runtime = () => "C:/bun.exe";
+    expect(claudeDesktopServer()?.args).toEqual([join(worktree, "bin", "logMcp.ts")]);
+    claudeDesktopDeps.exists = () => false;
+    expect(claudeDesktopServer()).toBeNull();
+  });
+
+  test("only the newest few of setup's own backups are kept, and hand-made copies are never removed", () => {
+    const own = Array.from({ length: 8 }, (_, i) => `claude_desktop_config.backup-2026-12-0${i + 1}T000000000Z.json`);
+    const removed: string[] = [];
+    claudeDesktopDeps.list = () => [...own, "claude_desktop_config.backup-20261202.json", "claude_desktop_config.json", "claude_desktop_config.json.bak-20261204"];
+    claudeDesktopDeps.remove = (path) => void removed.push(path);
+    pruneClaudeDesktopBackups("D");
+    expect(removed).toEqual(own.slice(0, own.length - CLAUDE_DESKTOP_BACKUPS_KEPT).map((name) => join("D", name)));
   });
 
   test("a folder Claude moved its data out of is skipped", () => {

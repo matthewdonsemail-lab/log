@@ -1,6 +1,6 @@
-import { copyFileSync, existsSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, readdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import type { SetupStep } from "./plan.ts";
 
 export const CLAUDE_DESKTOP_SERVER = "logView";
@@ -43,11 +43,41 @@ export const claudeDesktopDeps = {
     renameSync(pending, path);
   },
   backup: (path: string, now: Date): void => copyFileSync(path, `${path.replace(/\.json$/, "")}.backup-${now.toISOString().replace(/[:.]/g, "")}.json`),
-  server: (): { command: string; args: string[] } | null => {
-    const script = resolve(import.meta.dir, "..", "..", "..", "..", "bin", "logMcp.ts");
-    return existsSync(script) ? { command: process.execPath, args: [script] } : null;
+  remove: (path: string): void => {
+    try {
+      unlinkSync(path);
+    } catch {}
   },
+  checkout: (): string => resolve(import.meta.dir, "..", "..", "..", ".."),
+  runtime: (): string => process.execPath,
+  server: (): { command: string; args: string[] } | null => claudeDesktopServer(),
 };
+
+export const CLAUDE_DESKTOP_BACKUPS_KEPT = 5;
+const OWN_BACKUP = /^claude_desktop_config\.backup-\d{4}-\d{2}-\d{2}T\d+Z\.json$/;
+
+export function mainCheckout(root: string): string {
+  const pointer = claudeDesktopDeps.read(join(root, ".git"))?.match(/^gitdir:\s*(.+)$/m)?.[1]?.trim();
+  if (!pointer) return root;
+  const gitDir = resolve(root, pointer);
+  const common = claudeDesktopDeps.read(join(gitDir, "commondir"))?.trim();
+  const commonDir = common ? resolve(gitDir, common) : resolve(gitDir, "..", "..");
+  return basename(commonDir) === ".git" ? dirname(commonDir) : root;
+}
+
+export function claudeDesktopServer(): { command: string; args: string[] } | null {
+  const root = claudeDesktopDeps.checkout();
+  for (const dir of new Set([mainCheckout(root), root])) {
+    const script = join(dir, "bin", "logMcp.ts");
+    if (claudeDesktopDeps.exists(script)) return { command: claudeDesktopDeps.runtime(), args: [script] };
+  }
+  return null;
+}
+
+export function pruneClaudeDesktopBackups(dir: string): void {
+  const own = claudeDesktopDeps.list(dir).filter((name) => OWN_BACKUP.test(name)).sort();
+  for (const name of own.slice(0, Math.max(0, own.length - CLAUDE_DESKTOP_BACKUPS_KEPT))) claudeDesktopDeps.remove(join(dir, name));
+}
 
 export function claudeDesktopDirs(): string[] {
   const env = claudeDesktopDeps.env();
@@ -96,7 +126,10 @@ export function installClaudeDesktop(dryRun = false, now: Date = new Date()): Cl
     if (sameEntry(servers[CLAUDE_DESKTOP_SERVER], entry)) continue;
     changed.push(path);
     if (dryRun) continue;
-    if (text !== null) claudeDesktopDeps.backup(path, now);
+    if (text !== null) {
+      claudeDesktopDeps.backup(path, now);
+      pruneClaudeDesktopBackups(dir);
+    }
     claudeDesktopDeps.write(path, `${JSON.stringify({ ...config, mcpServers: { ...servers, [CLAUDE_DESKTOP_SERVER]: entry } }, null, 2)}\n`);
   }
   return { paths, changed };
