@@ -39,6 +39,13 @@ export function HarnessLogo({ harness, label }: { harness: string; label: string
   return platform ? <img src={`/logos/tools/${platform.logo}`} alt="" className="size-full object-contain brightness-0 invert" /> : <span className="text-5xl font-black text-white">{label.slice(0, 1).toUpperCase()}</span>
 }
 
+export function HarnessTile({ harness, label }: { harness: string; label: string }) {
+  const platform = harnessPlatform(harness)
+  return <span aria-hidden="true" data-harness-tile={harness} className="flex size-10 shrink-0 items-center justify-center rounded-xl p-2 text-base font-bold text-white shadow-[0_3px_0_#1A5FC8]" style={{ background: 'radial-gradient(at 50% 0%, #4FA6FF 0%, #2A8CFF 55%, #1F78F0 100%)' }}>
+    {platform ? <HarnessLogo harness={harness} label={label} /> : label.slice(0, 1).toUpperCase()}
+  </span>
+}
+
 export function AgentPlatformLogo({ platform, className = '', dark = false }: { platform: AgentPlatform; className?: string; dark?: boolean }) {
   const selected = getAgentPlatform(platform)
   const logo = dark && selected.darkLogo ? selected.darkLogo : selected.logo

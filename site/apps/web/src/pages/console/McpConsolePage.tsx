@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { HarnessLogo } from './agentPlatforms'
+import { HarnessLogo, HarnessTile } from './agentPlatforms'
 import { GET_LOG_CARD_CLASS, GET_LOG_CARD_STYLE, GetLogCardContent } from '../../landing/GetLogCard'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, errorText, HOSTED_MCP_URL, useSelectedTeam, type ConsentRequestView, type GrantView } from '@/lib/controlApi'
@@ -145,9 +145,16 @@ function LocalAiClients() {
   if (!client) return <section className="flex flex-col gap-4">{clients.map(card)}</section>
   return (
     <section>
-      {card(client)}
-      <div className="mx-auto mt-4 flex max-w-3xl justify-end"><button type="button" onClick={() => setParams({}, { replace: true })} className="text-sm font-semibold text-[#1B6FD6] hover:underline">← Other AI clients</button></div>
-      <div className="mx-auto max-w-3xl"><ClientSetup key={client.id} client={client} /></div>
+      <div role="radiogroup" aria-label="AI client" className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        {clients.map((item) => {
+          const chosen = item.id === client.id
+          return <button key={item.id} type="button" role="radio" aria-checked={chosen} data-ai-client={item.id} onClick={() => setParams({ client: item.id }, { replace: true })} className={'flex min-w-0 items-center gap-3 rounded-2xl border bg-white p-4 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-blue-300 ' + (chosen ? 'border-[#2A8CFF] ring-2 ring-[#2A8CFF]/25' : 'border-slate-200 hover:bg-slate-50')}>
+            <HarnessTile harness={item.id} label={item.label} />
+            <span className="min-w-0"><span className="block truncate font-semibold text-slate-900">{item.label}</span><span className="block text-xs text-slate-500">{chosen ? 'Configuring' : 'Configure'}</span></span>
+          </button>
+        })}
+      </div>
+      <ClientSetup key={client.id} client={client} />
     </section>
   )
 }
