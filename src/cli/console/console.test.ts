@@ -107,7 +107,7 @@ describe("log console, interactive and web", () => {
     const { context } = capture();
     const result = await runConsole(context, []);
     expect(result.code).toBe(2);
-    expect(result.stderr).toContain("log console <start|connections|usage|events|aiClients|settings> [--json]");
+    expect(result.stderr).toContain("log console <start|connections|platforms|usage|events|aiClients|settings> [--json]");
   });
 
   test("the menu offers one screen per web nav item, then teams and the web console", async () => {

@@ -69,6 +69,7 @@ CONSOLE_TOOLS = {
     "browserClose": "browserAdmin",
     "connectionsList": "readTools",
     "usage": "readTools",
+    "platformsList": "readTools",
     "events": "readTools",
     "accountCheck": "readTools",
     "credentialsRead": "providerAdmin",

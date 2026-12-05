@@ -4,6 +4,7 @@ import { EVENT_STATUSES, loadConsoleEvents, MAX_PAGE_SIZE } from "../../events/i
 import type { EventStatus } from "../../events/index.ts";
 import { CONSOLE_SCREENS } from "../../screens/index.ts";
 import type { ConsoleDomain } from "../../screens/index.ts";
+import { loadConsolePlatforms } from "../../platforms/index.ts";
 import { loadConsoleSettings } from "../../settings/index.ts";
 import { loadConsoleStart } from "../../start/index.ts";
 import { loadConsoleUsage, usageDaysOf } from "../../usage/index.ts";
@@ -21,6 +22,7 @@ function statusOf(value: string | null): EventStatus | undefined {
 export const CONSOLE_API: Readonly<Record<ConsoleDomain, (query: URLSearchParams, port: number) => unknown>> = {
   start: () => loadConsoleStart(),
   connections: (query) => loadConsoleConnections({ platform: query.get("platform") ?? undefined }),
+  platforms: (query) => loadConsolePlatforms({ platform: query.get("platform") ?? undefined }),
   usage: (query) => {
     const days = usageDaysOf(query.get("days") ?? "7");
     if (!days) throw new ConsoleInputError("usageRangeInvalid");

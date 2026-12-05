@@ -4,7 +4,7 @@ title: "Specs"
 
 # Specs
 
-What log-cli must do, in order by domain: 61 domains, 706 requirements. Each one's anchors are proved against its code by the syntax tree on every commit, push and pull request (`bun run check:specs`). SubQ reads a requirement against its code only when asked (`bun run check:specs --subq`, rule 170). AGENTS.md keeps the rules by date; these pages are the same rules as they stand today. Written by `bun run docs:build` from the spec pages, not edited by hand.
+What log-cli must do, in order by domain: 61 domains, 707 requirements. Each one's anchors are proved against its code by the syntax tree on every commit, push and pull request (`bun run check:specs`). SubQ reads a requirement against its code only when asked (`bun run check:specs --subq`, rule 170). AGENTS.md keeps the rules by date; these pages are the same rules as they stand today. Written by `bun run docs:build` from the spec pages, not edited by hand.
 
 ## [Command shape](./commandShape.md)
 
@@ -631,6 +631,7 @@ Each platform has one `src/<platform>/schema.yaml` that says what log can do and
 - **REQ-SCHEMA-06** The hand-written actions are kept, and a second run changes nothing
 - **REQ-SCHEMA-07** One command answers from the files
 - **REQ-SCHEMA-08** A check holds the files to the commands
+- **REQ-SCHEMA-10** The console shows it on a Platforms screen
 - **REQ-SCHEMA-09** A new platform starts with its schema file
 
 ## [Conversation search](./search.md)

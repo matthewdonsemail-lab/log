@@ -2,7 +2,7 @@
 
 Every platform has one file, `src/<platform>/schema.yaml`. It answers two questions before anything is called: what can log do here, and what does each thing need.
 
-`log platform schema` (MCP `platformSchema`) reads it. `log platform schema tiktok --thing user` shows one thing's fields and who provides them.
+`log platform schema` (MCP `platformSchema`) reads it, and the console shows it on its Platforms screen (`log console platforms`, `/console/platforms`). `log platform schema tiktok --thing user` shows one thing's fields and who provides them.
 
 ## Two kinds
 

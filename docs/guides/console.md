@@ -4,6 +4,14 @@ The local console: this machine's log.db, MCP, accounts, usage, events, AI clien
 
 Written by `bun run docs:build` from the code, the skills and AGENTS.md. Not edited by hand: change the command's usage, its skill or the rule, and rebuild.
 
+## Use cases these tools are part of
+
+When the owner asks for one of these, follow its page step by step.
+
+| Use case | What it is | How the owner asks for it |
+|---|---|---|
+| `getGuide({ useCase: "instagram/newPlatform" })` | Bringing a new platform up, then vendoring its client | "make a new platform via the MCP for <platform>", "open <platform> in AdsPower", "find me via the gh api the most likely to go into the vendor", "make it work" |
+
 ## The tools in this guide
 
 Each tool's own description carries its full usage, notes, live line and rules; `logGet` gives its exact inputs and a call that works.
@@ -12,6 +20,7 @@ Each tool's own description carries its full usage, notes, live line and rules; 
 |---|---|---|
 | `consoleStart` | Whether log.db is here and the MCP is running, how many accounts… | `log console start [--json]` |
 | `consoleConnections` | Local accounts by platform with their session state | `log console connections [--platform <p>] [--json]` |
+| `consolePlatforms` | What log can do and read on each platform | `log console platforms [--platform <p>] [--json]` |
 | `consoleUsage` | Calls by kind over 1, 7 or 30 days, from platform reads and actions… | `log console usage [--days <1\|7\|30>] [--json]` |
 | `consoleEvents` | The newest log.db events and inference calls, filtered by kind and… | `log console events [--kind <kind>] [--status <recorded\|succeeded\|failed\|unknown>] [--page <n>] [--pageSize <n>] [--json]` |
 | `consoleAiClients` | The MCP config for this machine for Claude Code, Codex or opencode | `log console aiClients [--client <claudeCode\|codex\|opencode>] [--json]` |
@@ -34,6 +43,7 @@ One screen per web console nav item, in the same order, each backed by one loade
 |---|---|---|---|
 | Start | `consoleStart` / `log console start` | `/console/start` | `src/console/start` |
 | Connections | `consoleConnections` / `log console connections` | `/console/connections` | `src/console/connections` |
+| Platforms | `consolePlatforms` { platform } / `log console platforms` | `/console/platforms` | `src/console/platforms` |
 | Usage | `consoleUsage` { days: 1, 7 or 30 } | `/console/usage` | `src/console/usage` |
 | Events | `consoleEvents` { kind, status, page, pageSize } | `/console/events` | `src/console/events` |
 | AI clients | `consoleAiClients` { client } | `/console/mcp` | `src/console/aiClients` |

@@ -27,6 +27,7 @@ export const CONSOLE_MESSAGES: Record<string, string> = {
   signInRouteUnavailable: 'This platform does not sign in that way.',
   sessionSaveUnconfirmed: 'The browser closed, but saving its session was not confirmed. The stored session was left as it was.',
   usageRangeInvalid: 'Pick 1, 7 or 30 days.',
+  consolePlatformInvalid: 'That platform is not one log has.',
 }
 
 export function consoleError(status: number, code: string): ControlError {

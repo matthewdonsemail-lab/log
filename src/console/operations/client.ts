@@ -2,6 +2,7 @@ import { inProcessToolCaller, runAccountCheck } from "../accountCheck/index.ts";
 import { loadConnectionsView, moveConsoleAccount, setAccountBrowser } from "../connections/index.ts";
 import { readConsoleCredentials, saveConsoleCredentials } from "../credentials/index.ts";
 import { loadConsoleEvents, MAX_PAGE_SIZE } from "../events/index.ts";
+import { loadConsolePlatforms } from "../platforms/index.ts";
 import { finishConsoleSignIn, signInConsoleAccount } from "../signIn/index.ts";
 import { loadConsoleUsage, usageDaysOf } from "../usage/index.ts";
 import { OWNER_REQUESTER, redeemSignInLink } from "../../platformKit/signInLink/index.ts";
@@ -94,6 +95,7 @@ export async function runConsoleOperation(tool: string, args: Record<string, unk
     return { ...result, connections: loadConnectionsView() };
   }
   if (tool.startsWith("browser")) return browserOperation(tool, args, deps);
+  if (tool === "platformsList") return loadConsolePlatforms({ platform: args.platform });
   if (tool === "usage") {
     const days = usageDaysOf(String(args.days ?? "30"));
     if (!days) throw new Error("usageRangeInvalid");

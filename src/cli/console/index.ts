@@ -17,18 +17,21 @@ import {
   loadConsoleAiClients,
   loadConsoleConnections,
   loadConsoleEvents,
+  loadConsolePlatforms,
   loadConsoleSettings,
   loadConsoleStart,
   loadConsoleUsage,
   renderAiClients,
   renderConnections,
   renderEvents,
+  renderPlatforms,
   renderSettings,
   renderStart,
   renderUsage,
   runAiClientsScreen,
   runConnectionsScreen,
   runEventsScreen,
+  runPlatformsScreen,
   runSettingsScreen,
   runStartScreen,
   runUsageScreen,
@@ -38,10 +41,11 @@ import type { ConsoleOption, ConsoleUi } from "./helpers/index.ts";
 export * from "./helpers/index.ts";
 
 export const CONSOLE_USAGE = [
-  "Usage: log console   (an interactive console in this terminal: Start, Connections, Usage, Events, AI clients and Settings, all read on this machine)",
+  "Usage: log console   (an interactive console in this terminal: Start, Connections, Platforms, Usage, Events, AI clients and Settings, all read on this machine)",
   "       log console --web [--port <n>] [--noOpen]   (serves the web console on 127.0.0.1 in local mode and opens /console/start)",
   "       log console start [--json]",
   "       log console connections [--platform <p>] [--json]",
+  "       log console platforms [--platform <p>] [--json]",
   "       log console usage [--days <1|7|30>] [--json]",
   "       log console events [--kind <kind>] [--status <recorded|succeeded|failed|unknown>] [--page <n>] [--pageSize <n>] [--json]",
   "       log console aiClients [--client <claudeCode|codex|opencode>] [--json]",
@@ -66,6 +70,7 @@ export const CONSOLE_INPUT: CommandInput = {
     },
     { words: ["start"], effect: "read", summary: "Whether log.db is here and the MCP is running, how many accounts there are and when the last event came in", positionals: [], flags: [JSON_FLAG] },
     { words: ["connections"], effect: "read", summary: "Local accounts by platform with their session state", positionals: [], flags: [{ name: "platform", kind: "enum", values: PLATFORMS, description: "Only this platform's accounts" }, JSON_FLAG] },
+    { words: ["platforms"], effect: "read", summary: "What log can do and read on each platform: account actions and the cookies they need, public reads through treg, and how many accounts are signed in", positionals: [], flags: [{ name: "platform", kind: "enum", values: PLATFORMS, description: "This platform's actions and reads in full" }, JSON_FLAG] },
     { words: ["usage"], effect: "read", summary: "Calls by kind over 1, 7 or 30 days, from platform reads and actions to decisions and media", positionals: [], flags: [{ name: "days", kind: "enum", values: USAGE_DAYS.map(String), description: "How many days back (default 7)" }, JSON_FLAG] },
     {
       words: ["events"],
@@ -111,6 +116,7 @@ export const consoleDeps: {
 const SCREEN_RUNS: Readonly<Record<ConsoleDomain, (ui: ConsoleUi) => Promise<void>>> = {
   start: runStartScreen,
   connections: runConnectionsScreen,
+  platforms: runPlatformsScreen,
   usage: runUsageScreen,
   events: runEventsScreen,
   aiClients: runAiClientsScreen,
@@ -135,6 +141,10 @@ export function runScreenCommand(domain: ConsoleDomain, parsed: { flags: Record<
     if (platform && !(PLATFORMS as readonly string[]).includes(platform)) return { code: 1, stderr: `log console connections: --platform is one of ${PLATFORMS.join(", ")}` };
     const data = loadConsoleConnections({ platform });
     return asJson ? json(data) : { code: 0, stdout: renderConnections(data) };
+  }
+  if (domain === "platforms") {
+    const data = loadConsolePlatforms({ platform: text("platform") });
+    return asJson ? json(data) : { code: 0, stdout: renderPlatforms(data) };
   }
   if (domain === "usage") {
     const days = usageDaysOf(text("days") ?? "7");
@@ -250,7 +260,7 @@ export const consoleCommand: Command = {
   name: "console",
   effect: "read",
   input: CONSOLE_INPUT,
-  summary: "The local console: this machine's status, accounts, usage, events, AI client config and settings, as an interactive terminal console, as JSON per screen, or as the web console served on loopback (--web)",
-  args: "[start|connections|usage|events|aiClients|settings] [--json] | --web [--port <n>] [--noOpen]",
+  summary: "The local console: this machine's status, accounts, platforms, usage, events, AI client config and settings, as an interactive terminal console, as JSON per screen, or as the web console served on loopback (--web)",
+  args: "[start|connections|platforms|usage|events|aiClients|settings] [--json] | --web [--port <n>] [--noOpen]",
   run: runConsole,
 };

@@ -6,7 +6,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { api, errorText, sessionKey, useResetPrivate, useSelectedTeam, type SessionView, type WorkspaceView } from '@/lib/controlApi'
 import { cn } from '@listeningkit/ui'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faArrowRightFromBracket, faBolt, faChartColumn, faCoins, faGear, faGift, faHouse, faPlug, faRobot } from '@fortawesome/free-solid-svg-icons'
+import { faArrowRightFromBracket, faBolt, faChartColumn, faCoins, faGear, faGift, faHouse, faLayerGroup, faPlug, faRobot } from '@fortawesome/free-solid-svg-icons'
 import type { IconDefinition } from '@fortawesome/fontawesome-svg-core'
 import './console.css'
 import { Spinner, toast } from '@listeningkit/ui'
@@ -28,6 +28,7 @@ const WORKSPACE_COPY: Record<WorkspaceState, { label: string; tone: string }> = 
 const NAV: { to: string; label: string; icon: IconDefinition }[] = [
   { to: '/console/start', label: 'Start', icon: faHouse },
   { to: '/console/connections', label: 'Connections', icon: faPlug },
+  { to: '/console/platforms', label: 'Platforms', icon: faLayerGroup },
   { to: '/console/usage', label: 'Usage', icon: faChartColumn },
   { to: '/console/events', label: 'Events', icon: faBolt },
   { to: '/console/mcp', label: 'AI clients', icon: faRobot },
