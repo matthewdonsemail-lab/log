@@ -4,6 +4,7 @@ import { Spinner } from '@listeningkit/ui'
 import { useErrorToast } from '@/lib/useErrorToast'
 import { ConsoleLayout, SectionHeading } from './ConsoleLayout'
 import { EventLogo } from './EventLogo'
+import { PillRow } from './PillRow'
 import { targetKey } from './consoleClient'
 import { loadConsolePlatforms, needsText, platformPath, type PlatformRow } from './platformsData'
 import { useConsoleTarget } from './useConsoleTarget'
@@ -57,9 +58,9 @@ export function PlatformsPage() {
             <th scope="row" className="px-5 py-4 font-normal"><Link to={platformPath(row.platform)} data-platform-link={row.platform} className="flex min-w-0 max-w-full items-center gap-3 rounded text-left font-semibold text-slate-900 outline-none hover:text-[#1B6FD6] focus-visible:ring-2 focus-visible:ring-blue-400"><span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center text-slate-700"><EventLogo platform={row.platform} /></span><span className="truncate">{row.label}</span></Link></th>
             <td className="px-4 py-4 text-slate-700"><AccountsCell row={row} /></td>
             <td className="whitespace-nowrap px-4 py-4 tabular-nums text-slate-700">{row.actions} <span className="text-slate-500">({row.writes} change)</span></td>
-            <td className="truncate px-4 py-4 text-slate-700" title={needsText(row.session).join(', ')}>{needsText(row.session).join(', ') || '—'}</td>
+            <td className="px-4 py-4"><PillRow id={`cookies-${row.platform}`} label={`Cookies ${row.label} needs`} items={needsText(row.session)} render={(cookie) => <Chip>{cookie}</Chip>} /></td>
             <td className="whitespace-nowrap px-4 py-4 tabular-nums text-slate-700">{row.reads || '—'}</td>
-            <td className="truncate px-4 py-4 text-slate-600" title={row.things.join(', ')}>{row.things.join(', ') || '—'}</td>
+            <td className="px-4 py-4"><PillRow id={`things-${row.platform}`} label={`Things you can read on ${row.label}`} items={row.things} render={(thing) => <Chip tone="blue">{thing}</Chip>} /></td>
             <td className="px-5 py-4 text-right"><NextStep row={row} /></td>
           </tr>)}</tbody>
         </table>
