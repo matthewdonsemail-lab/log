@@ -8,6 +8,7 @@ export type ConsoleEvent = {
   model: string | null
   provider: 'subq' | 'jev' | 'local' | null
   purpose: string | null
+  about: string | null
   action: { tool: string; effect: string; fills: string | null } | null
   platform: string | null
   durationMs: number | null
@@ -17,7 +18,7 @@ export type ConsoleEvent = {
 type ConsoleEventPage = { schemaVersion: 1; source: 'workspace'; generatedAt: string; events: ConsoleEvent[] }
 
 
-const kinds = new Set(['Message received', 'Message sent', 'Message edited', 'Message deleted', 'Reaction', 'Reaction added', 'Reaction removed', 'Conversation observed', 'Attachment observed', 'Identity observed', 'Account identified', 'Typing', 'Presence changed', 'Read receipt', 'Delivery receipt', 'Other event', 'Action run', 'Inference call'])
+const KIND = /^[\w ,'()-]{1,60}$/
 
 const providers = new Set(['subq', 'jev', 'local'])
 
@@ -47,10 +48,11 @@ export async function loadConsoleEvents(target: ConsoleTarget, signal?: AbortSig
   if (body.schemaVersion !== 1 || body.source !== 'workspace' || !Array.isArray(body.events) || body.events.length > 1000 || typeof body.generatedAt !== 'string' || !Number.isFinite(Date.parse(body.generatedAt))) throw new Error('consoleResponseInvalid')
   const events = body.events.map((value): ConsoleEvent => {
     const row = record(value)
-    if (typeof row.id !== 'string' || !/^(event\d+|provider\d+|inference[a-f0-9]+|action[a-f0-9]+)$/.test(row.id) || (row.type !== 'event' && row.type !== 'inference') || !['recorded', 'succeeded', 'failed', 'unknown'].includes(String(row.status)) || typeof row.kind !== 'string' || !kinds.has(row.kind)) throw new Error('consoleResponseInvalid')
+    if (typeof row.id !== 'string' || !/^(event\d+|provider\d+|inference[a-f0-9]+|action[a-f0-9]+)$/.test(row.id) || (row.type !== 'event' && row.type !== 'inference') || !['recorded', 'succeeded', 'failed', 'unknown'].includes(String(row.status)) || typeof row.kind !== 'string' || !KIND.test(row.kind)) throw new Error('consoleResponseInvalid')
     const model = optional(row.model, (value) => text(value))
     const provider = optional(row.provider, (value) => { if (typeof value !== 'string' || !providers.has(value)) throw new Error('consoleResponseInvalid'); return value as NonNullable<ConsoleEvent['provider']> }) ?? (model === 'SubQ' ? 'subq' : model === 'Jev' ? 'jev' : null)
     const purpose = optional(row.purpose, (value) => text(value, /^[^<>]{1,240}$/))
+    const about = optional(row.about, (value) => text(value, /^[^<>]{1,400}$/))
     const action = optional(row.action, (value) => { const source = record(value); return { tool: text(source.tool), effect: text(source.effect), fills: optional(source.fills, (fills) => text(fills)) } })
     if ((row.type === 'event' && model !== null) || (row.type === 'inference' && (model === null || provider === null)) || (row.kind === 'Action run') !== (action !== null)) throw new Error('consoleResponseInvalid')
     if (row.platform !== null && (typeof row.platform !== 'string' || !/^[a-z][a-zA-Z0-9]{1,31}$/.test(row.platform))) throw new Error('consoleResponseInvalid')
@@ -61,7 +63,7 @@ export async function loadConsoleEvents(target: ConsoleTarget, signal?: AbortSig
       else if (source.type === 'balance') usage = { type: 'balance', amount: numeric(source.amount) }
       else throw new Error('consoleResponseInvalid')
     }
-    return { id: row.id, type: row.type, time: numeric(row.time), status: row.status as ConsoleEvent['status'], kind: row.kind, model, provider, purpose, action, platform: row.platform as ConsoleEvent['platform'], durationMs: row.durationMs === null ? null : numeric(row.durationMs), usage }
+    return { id: row.id, type: row.type, time: numeric(row.time), status: row.status as ConsoleEvent['status'], kind: row.kind, model, provider, purpose, about, action, platform: row.platform as ConsoleEvent['platform'], durationMs: row.durationMs === null ? null : numeric(row.durationMs), usage }
   })
   return { schemaVersion: 1, source: 'workspace', generatedAt: body.generatedAt, events }
 }

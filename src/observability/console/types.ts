@@ -13,6 +13,7 @@ export type ConsoleEvent = {
   model: string | null
   provider: ModelProvider | null
   purpose: string | null
+  about: string | null
   action: { tool: string; effect: string; fills: string | null } | null
   platform: string | null
   durationMs: number | null

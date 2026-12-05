@@ -17,7 +17,7 @@ function EventStatus({ status }: { status: ConsoleEvent['status'] }) {
 
 function EventName({ event, tab, onOpen }: { event: ConsoleEvent; tab: 'firehose' | 'inference'; onOpen: () => void }) {
   const title = event.action ? event.action.tool : tab === 'inference' && event.model ? event.model : event.kind
-  const detail = event.action ? actionText(event.action) : event.type === 'inference' ? (tab === 'inference' ? modelLabel(event) : event.provider === 'local' ? `${event.model}, run locally` : event.model ?? '') : 'Event journal'
+  const detail = event.action ? actionText(event.action) : event.type === 'inference' ? (tab === 'inference' ? modelLabel(event) : event.provider === 'local' ? `${event.model}, run locally` : event.model ?? '') : event.about ?? 'Event journal'
   return <button type="button" onClick={onOpen} aria-label={`Inspect ${event.kind} at ${eventTime(event.time)}`} className="flex w-full min-w-0 items-center gap-3 rounded text-left text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-blue-400">
     <EventLogo provider={event.provider} />
     <span className="min-w-0 flex-1">
@@ -34,6 +34,7 @@ function EventDetails({ event, onClose }: { event: ConsoleEvent; onClose: () => 
   const fields = [
     ['Time (UTC)', eventTime(event.time)],
     ['Event type', event.kind],
+    ...(event.about ? [['What it means', event.about]] : []),
     ...(event.action ? [['Action', event.action.tool], ['What it does', actionText(event.action)]] : []),
     ...(event.platform ? [['Platform', platformLabel(event.platform)]] : []),
     ['Duration', eventDuration(event.durationMs)],

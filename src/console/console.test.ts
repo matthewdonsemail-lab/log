@@ -67,7 +67,7 @@ describe("console loaders", () => {
       { id: "local:reddit:noName", platform: "REDDIT" },
     ] }));
     appendEvent({ platform: "discord", account: "fakeGuild", conversationId: "c1", type: "message", with: "someone", text: "hello", payload: { id: "1" }, sourceAt: "2026-11-10T10:00:00Z", receivedAt: "2026-11-10T10:00:01Z" });
-    appendEvent({ platform: "discord", account: "fakeGuild", conversationId: "c1", type: "reaction", with: "someone", payload: { id: "2" }, sourceAt: "2026-11-10T10:01:00Z", receivedAt: "2026-11-10T10:01:01Z" });
+    appendEvent({ platform: "discord", account: "fakeGuild", conversationId: "c1", type: "ownMessage", with: "someone", payload: { id: "2" }, sourceAt: "2026-11-10T10:01:00Z", receivedAt: "2026-11-10T10:01:01Z" });
     const now = Date.now();
     const span = db().prepare("INSERT INTO spans (spanId, traceId, callId, parentId, tool, name, source, pid, startedAt, ms, ok, attrs) VALUES (?, ?, ?, NULL, ?, 'call', 'cli', 1, ?, ?, ?, '{}')");
     span.run("s1", "s1", "c1", "cli twitter post", now - 3600000, 900, 1);
@@ -107,8 +107,8 @@ describe("console loaders", () => {
     const all = loadConsoleEvents({ pageSize: 1 });
     expect(all.total).toBe(2);
     expect(all.pageCount).toBe(2);
-    expect(all.events[0].kind).toBe("Reaction");
-    expect(all.kinds).toEqual(["Message received", "Reaction"]);
+    expect(all.events[0].kind).toBe("Message sent");
+    expect(all.kinds).toEqual(["Message received", "Message sent"]);
     expect(loadConsoleEvents({ pageSize: 1, page: 1 }).events[0].kind).toBe("Message received");
     expect(loadConsoleEvents({ kind: "message received" }).total).toBe(1);
     expect(loadConsoleEvents({ status: "failed" }).total).toBe(0);
