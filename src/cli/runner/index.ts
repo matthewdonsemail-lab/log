@@ -59,6 +59,7 @@ import { browserCommand } from "../browser/index.ts";
 import { reportCommand } from "../report/index.ts";
 import { jobCommand } from "../job/index.ts";
 import { newCommand } from "../new/index.ts";
+import { platformCommand } from "../platform/index.ts";
 import { publishCommand } from "../publish/index.ts";
 import { warmupCommand } from "../warmup/index.ts";
 import { watchCommand } from "../watch/index.ts";
@@ -173,6 +174,7 @@ export const COMMANDS: Command[] = [
   twitterReactCommand,
   queueCommand,
   newCommand,
+  platformCommand,
   redditSessionCommand,
   redditReadCommand,
   redditPostCommand,

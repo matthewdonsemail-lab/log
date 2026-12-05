@@ -100,6 +100,7 @@ export const COMMAND_INDEX: CommandIndexEntry[] = [
   { name: "react", platform: "twitter", module: "src/cli/react/index.ts", exportName: "twitterReactCommand" },
   { name: "queue", platform: "twitter", module: "src/cli/twitter/index.ts", exportName: "queueCommand", longRunning: true },
   { name: "new", platform: "any", module: "src/cli/new/index.ts", exportName: "newCommand" },
+  { name: "platform", platform: "any", module: "src/cli/platform/index.ts", exportName: "platformCommand" },
   { name: "session", platform: "reddit", module: "src/cli/reddit/index.ts", exportName: "redditSessionCommand" },
   { name: "read", platform: "reddit", module: "src/cli/reddit/index.ts", exportName: "redditReadCommand", longRunning: true },
   { name: "post", platform: "reddit", module: "src/cli/reddit/index.ts", exportName: "redditPostCommand" },

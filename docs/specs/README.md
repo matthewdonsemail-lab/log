@@ -4,7 +4,7 @@ title: "Specs"
 
 # Specs
 
-What log-cli must do, in order by domain: 60 domains, 697 requirements. Each one's anchors are proved against its code by the syntax tree on every commit, push and pull request (`bun run check:specs`). SubQ reads a requirement against its code only when asked (`bun run check:specs --subq`, rule 170). AGENTS.md keeps the rules by date; these pages are the same rules as they stand today. Written by `bun run docs:build` from the spec pages, not edited by hand.
+What log-cli must do, in order by domain: 61 domains, 706 requirements. Each one's anchors are proved against its code by the syntax tree on every commit, push and pull request (`bun run check:specs`). SubQ reads a requirement against its code only when asked (`bun run check:specs --subq`, rule 170). AGENTS.md keeps the rules by date; these pages are the same rules as they stand today. Written by `bun run docs:build` from the spec pages, not edited by hand.
 
 ## [Command shape](./commandShape.md)
 
@@ -618,6 +618,20 @@ A new platform is made whole with one command, `log new platform <name>` (MCP `n
 - **REQ-PLATFORM-12** A no-proxy platform opens with no proxy
 - **REQ-PLATFORM-13** The AdsPower sync gives every browser platform's accounts a profile
 - **REQ-PLATFORM-14** A new platform is made with its spec and anchors
+
+## [Platform schemas](./platformSchema.md)
+
+Each platform has one `src/<platform>/schema.yaml` that says what log can do and read there. Log's own tools are account actions: they act as a connected account and need its session cookies. treg's capabilities are public reads: they need no account and are paid from the treg balance. The format is in [docs/platforms/schemaYaml.md](../platforms/schemaYaml.md). Rules 1, 39, 55, 83 and 117.
+
+- **REQ-SCHEMA-01** One schema.yaml per platform
+- **REQ-SCHEMA-02** A file the loader doesn't understand is refused whole
+- **REQ-SCHEMA-03** Log's own tools are account actions, and their cookies come from the session code
+- **REQ-SCHEMA-04** treg's capabilities are public reads
+- **REQ-SCHEMA-05** The treg part comes from a treg checkout
+- **REQ-SCHEMA-06** The hand-written actions are kept, and a second run changes nothing
+- **REQ-SCHEMA-07** One command answers from the files
+- **REQ-SCHEMA-08** A check holds the files to the commands
+- **REQ-SCHEMA-09** A new platform starts with its schema file
 
 ## [Conversation search](./search.md)
 

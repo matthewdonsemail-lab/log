@@ -223,6 +223,23 @@ Made by \`log new platform ${n.name}\`. ${n.label} is a platform of its own: eve
 `;
 }
 
+export function schemaYaml(n: PlatformNames, tregCommit: string): string {
+  return [
+    "# What log can do and read on this platform. Format: docs/platforms/schemaYaml.md.",
+    "# actions is written by hand (log's own tools; fills names the treg capability a tool does the job of).",
+    "# treg is written by `bun scripts/schema/fromTreg.ts --treg <checkout>`: never edit it by hand.",
+    `platform: ${n.name}`,
+    "actions:",
+    `  - {tool: ${n.name}SessionCheck, kind: account, effect: read}`,
+    "treg:",
+    "  repo: superdesigndev/treg",
+    `  commit: ${tregCommit}`,
+    "  platform: null",
+    "  reads: {}",
+    "",
+  ].join("\n");
+}
+
 export function specDoc(n: PlatformNames): string {
   const id = n.constant.replace(/_/g, "");
   return `---

@@ -144,6 +144,7 @@ const SOURCE_COMMAND_RULES: Readonly<Record<string, number[]>> = {
   errors: [25],
   graph: [6, 25],
   new: [1, 2, 63, 64, 83],
+  platform: [1, 39, 55, 83, 117],
   redditSession: [13, 63, 64, 73, 83],
   redditRead: [8, 53, 63, 64, 73, 94, 110],
   redditPost: [8, 10, 41, 63, 64, 73, 94],

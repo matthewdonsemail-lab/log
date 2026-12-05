@@ -23,6 +23,7 @@ READ_TOOLS = frozenset({
     "logSearch",
     "logGet",
     "logCall",
+    "platformSchema",
     "report",
     "reportData",
     "uiResourcesList",

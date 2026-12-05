@@ -72,6 +72,11 @@ pre-commit:
         - "docs/platforms/**"
         - "docs/*Platform.md"
 
+    - name: platformSchemas
+      run: bun run check:platformSchemas
+      glob:
+        - *code
+
     - name: agnostic
       run: bun scripts/checks/cachedCheck.ts check:agnostic
       glob: &surface
