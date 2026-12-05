@@ -2323,7 +2323,7 @@ What log can do and read on each platform, from its schema.yaml: account actions
 log platform schema [<platform>] [--thing <name>] [--json]
 What log can do and read on a platform, from its src/<platform>/schema.yaml: facebook, twitter, reddit, discord, linkedin, slack, instagram, tiktok, youtube, fiverr.
 An account action is one of log's own tools: it acts as a connected account and needs that account's session cookies. A public read needs no account: it goes through treg and is paid from the treg balance.
-Without a platform it lists every platform. --thing shows one thing (user, post, video…) with its fields and the treg providers that return them. Reading it calls nothing and spends nothing.
+Without a platform it lists every platform. --thing shows one thing (user, post, video…), on one platform or on every platform that has it, with its fields and the treg providers that return them. Reading it calls nothing and spends nothing.
 ```
 
 #### log reddit session

@@ -8,7 +8,7 @@ export const PLATFORM_USAGE = [
   "Usage: log platform schema [<platform>] [--thing <name>] [--json]",
   `What log can do and read on a platform, from its src/<platform>/schema.yaml: ${PLATFORMS.join(", ")}.`,
   "An account action is one of log's own tools: it acts as a connected account and needs that account's session cookies. A public read needs no account: it goes through treg and is paid from the treg balance.",
-  "Without a platform it lists every platform. --thing shows one thing (user, post, video…) with its fields and the treg providers that return them. Reading it calls nothing and spends nothing.",
+  "Without a platform it lists every platform. --thing shows one thing (user, post, video…), on one platform or on every platform that has it, with its fields and the treg providers that return them. Reading it calls nothing and spends nothing.",
 ].join("\n");
 
 export const PLATFORM_INPUT: CommandInput = {
@@ -65,11 +65,16 @@ export const platformCommand: Command = {
     const [what, platform, ...rest] = parsed.positionals;
     if (what !== "schema" || rest.length || (platform !== undefined && !isPlatform(platform))) return refuseInput("platform", `inputInvalid: give schema and, to see one, a platform of ${PLATFORMS.join(", ")}`, PLATFORM_USAGE);
     const thing = typeof parsed.flags["thing"] === "string" ? (parsed.flags["thing"] as string) : undefined;
-    if (thing && !platform) return refuseInput("platform", "inputInvalid: --thing needs a platform", PLATFORM_USAGE);
     const json = parsed.flags["json"] === true;
     try {
       if (!platform) {
         const views = PLATFORMS.map((name) => schemaView(loadPlatformSchema(name)));
+        if (thing) {
+          const having = views.filter((view) => thingsOf(view).includes(thing)).map((view) => thingView(view, thing));
+          if (!having.length) throw new SchemaError("schemaThingUnknown", `no platform has ${thing}: the things are ${[...new Set(views.flatMap(thingsOf))].sort().join(", ")}`);
+          if (json) return { code: 0, stdout: JSON.stringify({ thing, platforms: having }, null, 2) };
+          return { code: 0, stdout: having.flatMap((one) => [`log platform schema ${one.platform} --thing ${thing}:`, ...one.reads.flatMap(readLines)]).join("\n") };
+        }
         if (json) return { code: 0, stdout: JSON.stringify({ platforms: views.map((view) => ({ platform: view.platform, label: view.label, session: view.session, actions: view.actions.length, reads: view.reads.length, things: thingsOf(view) })) }, null, 2) };
         return { code: 0, stdout: ["log platform schema: an account action needs that account's cookies; a public read needs no account and is paid from the treg balance.", ...overviewLines(views)].join("\n") };
       }

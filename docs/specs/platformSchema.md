@@ -52,7 +52,7 @@ Checked by: code and SubQ
 
 ### REQ-SCHEMA-07: One command answers from the files
 
-`log platform schema` (MCP `platformSchema`) lists every platform. With a platform it shows its account actions and public reads; with `--thing` one thing's fields and providers; `--json` gives the same as data. An unknown thing is refused as `schemaThingUnknown`. It calls no platform and no provider.
+`log platform schema` (MCP `platformSchema`) lists every platform. With a platform it shows its account actions and public reads; with `--thing` one thing's fields and providers, on that platform or on every platform that has it; `--json` gives the same as data. An unknown thing is refused as `schemaThingUnknown`. It calls no platform and no provider.
 
 Checked by: code and SubQ
 
