@@ -3,7 +3,8 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Spinner } from '@listeningkit/ui'
 import { useErrorToast } from '@/lib/useErrorToast'
-import { ConsoleLayout } from './ConsoleLayout'
+import { ConsoleLayout, SectionHeading } from './ConsoleLayout'
+import { EventLogo } from './EventLogo'
 import { targetKey } from './consoleClient'
 import { loadConsolePlatforms, needsText, type PlatformDetail, type PlatformRow } from './platformsData'
 import { useConsoleTarget } from './useConsoleTarget'
@@ -49,18 +50,19 @@ export function PlatformsPage() {
       <span className="inline-flex items-center gap-2"><Chip tone="blue">public read</Chip>no account, paid from the treg balance</span>
     </div>
     {query.isError ? <div className="mb-4 rounded-lg border border-slate-200 bg-white p-4 text-sm text-slate-600"><button type="button" onClick={() => query.refetch()} className="font-semibold underline">Try again</button></div> : null}
-    <div className="overflow-hidden rounded-xl border border-slate-200 bg-white" aria-busy={query.isLoading}>
+    <SectionHeading title="Platforms" count={rows.length} />
+    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white" aria-busy={query.isLoading}>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[880px] text-left text-sm">
           <caption className="sr-only">Platforms, with their account actions and public reads</caption>
-          <thead className="border-b border-slate-200 bg-slate-50 text-slate-600"><tr>{['Platform', 'Accounts', 'Account actions', 'Cookies needed', 'Public reads', 'Things you can read'].map((label) => <th key={label} scope="col" className="px-4 py-3 font-medium">{label}</th>)}</tr></thead>
-          <tbody className="divide-y divide-slate-100">{rows.map((row) => <tr key={row.platform} className={`transition-colors hover:bg-blue-50/40 ${picked === row.platform ? 'bg-blue-50/60' : ''}`}>
-            <td className="px-4 py-3"><button type="button" aria-pressed={picked === row.platform} onClick={() => setPicked(picked === row.platform ? null : row.platform)} className="rounded font-semibold text-slate-900 underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-blue-400">{row.label}</button></td>
-            <td className="px-4 py-3 text-slate-700"><AccountsCell row={row} /></td>
-            <td className="whitespace-nowrap px-4 py-3 tabular-nums text-slate-700">{row.actions} <span className="text-slate-500">({row.writes} change something)</span></td>
-            <td className="px-4 py-3"><span className="flex flex-wrap gap-1">{needsText(row.session).map((item) => <Chip key={item}>{item}</Chip>)}</span></td>
-            <td className="px-4 py-3 tabular-nums text-slate-700">{row.reads || '—'}</td>
-            <td className="px-4 py-3 text-slate-600">{row.things.join(', ') || '—'}</td>
+          <thead className="border-y border-slate-200 bg-slate-50 text-slate-500"><tr>{['Platform', 'Accounts', 'Account actions', 'Cookies needed', 'Public reads', 'Things you can read'].map((label, index) => <th key={label} scope="col" className={(index === 0 ? 'px-5' : 'px-4') + ' py-3 font-medium'}>{label}</th>)}</tr></thead>
+          <tbody className="divide-y divide-slate-100">{rows.map((row) => <tr key={row.platform} className={`transition-colors hover:bg-slate-50/60 ${picked === row.platform ? 'bg-blue-50/60' : ''}`}>
+            <th scope="row" className="px-5 py-4 font-normal"><button type="button" aria-pressed={picked === row.platform} onClick={() => setPicked(picked === row.platform ? null : row.platform)} className="inline-flex items-center gap-3 rounded font-semibold text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-blue-400"><span className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white"><EventLogo platform={row.platform} /></span>{row.label}</button></th>
+            <td className="px-4 py-4 text-slate-700"><AccountsCell row={row} /></td>
+            <td className="whitespace-nowrap px-4 py-4 tabular-nums text-slate-700">{row.actions} <span className="text-slate-500">({row.writes} change something)</span></td>
+            <td className="px-4 py-4"><span className="flex flex-wrap gap-1">{needsText(row.session).map((item) => <Chip key={item}>{item}</Chip>)}</span></td>
+            <td className="px-4 py-4 tabular-nums text-slate-700">{row.reads || '—'}</td>
+            <td className="px-4 py-4 text-slate-600">{row.things.join(', ') || '—'}</td>
           </tr>)}</tbody>
         </table>
         {!rows.length ? query.isLoading ? <Spinner className="min-h-0 py-10" label="Reading the platforms" /> : <p role="status" className="p-10 text-center text-sm text-slate-600">{!target ? 'Platforms show while your workspace is connected.' : 'No platforms to show.'}</p> : null}

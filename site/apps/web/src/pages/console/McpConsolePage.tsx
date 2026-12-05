@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { AgentPlatformLogo, type AgentPlatform } from './agentPlatforms'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, errorText, HOSTED_MCP_URL, useSelectedTeam, type ConsentRequestView, type GrantView } from '@/lib/controlApi'
 import { ConsoleLayout, SectionHeading } from './ConsoleLayout'
@@ -113,24 +114,36 @@ function CopyBlock({ text }: { text: string }) {
   )
 }
 
+const CLIENT_LOGOS: Record<string, AgentPlatform> = { claudeCode: 'claudeCode', codex: 'codex', opencode: 'openCode' }
+
 function LocalAiClients() {
+  const [params, setParams] = useSearchParams()
   const query = useQuery({ queryKey: ['consoleAiClients'], queryFn: ({ signal }) => loadLocalAiClients(signal), retry: false, refetchOnWindowFocus: false })
   useErrorToast(query.isError, query.error, 'Could not read the MCP config for this machine.')
   if (query.isLoading) return <p className="text-sm text-slate-500">Reading this machine…</p>
   if (query.isError || !query.data) return <p className="text-sm text-slate-600"><button type="button" onClick={() => query.refetch()} className="font-semibold underline">Try again</button></p>
+  const clients = query.data.clients
+  const client = clients.find((item) => item.id === params.get('client')) ?? clients[0]
   return (
-    <section className="space-y-6">
-      {query.data.clients.map((client) => (
-        <div key={client.id}>
-          <SectionHeading title={client.label} />
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 text-sm leading-6 text-slate-700">
-            {client.command ? <><p className="font-semibold">Run once:</p><CopyBlock text={client.command} /></> : null}
-            <p className="mt-3 font-semibold">Or put this in {client.configPath}:</p>
-            <CopyBlock text={client.config.trimEnd()} />
-            <p className="mt-3 text-slate-600">{client.note}</p>
-          </div>
+    <section>
+      <div role="radiogroup" aria-label="AI client" className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        {clients.map((item) => {
+          const chosen = item.id === client.id
+          return <button key={item.id} type="button" role="radio" aria-checked={chosen} data-ai-client={item.id} onClick={() => setParams({ client: item.id }, { replace: true })} className={'flex items-center gap-3 rounded-2xl border bg-white p-4 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-blue-300 ' + (chosen ? 'border-[#2A8CFF] ring-2 ring-[#2A8CFF]/25' : 'border-slate-200 hover:bg-slate-50')}>
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white">{CLIENT_LOGOS[item.id] ? <AgentPlatformLogo platform={CLIENT_LOGOS[item.id]} /> : null}</span>
+            <span className="min-w-0"><span className="block font-semibold text-slate-900">{item.label}</span><span className="block text-xs text-slate-500">{chosen ? 'Configuring' : 'Configure'}</span></span>
+          </button>
+        })}
+      </div>
+      <div className="mt-8" data-ai-client-config={client.id}>
+        <SectionHeading title={'Configure for ' + client.label} />
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 text-sm leading-6 text-slate-700">
+          {client.command ? <><p className="font-semibold">Run once:</p><CopyBlock text={client.command} /></> : null}
+          <p className="mt-3 font-semibold">Or put this in {client.configPath}:</p>
+          <CopyBlock text={client.config.trimEnd()} />
+          <p className="mt-3 text-slate-600">{client.note}</p>
         </div>
-      ))}
+      </div>
     </section>
   )
 }

@@ -7,13 +7,20 @@ import { BACK } from "./ui.ts";
 
 const SIGN_IN_TEXT: Record<ConsoleAccount["signIn"], string> = { cookies: "save its cookies", connect: "connect its browser", browser: "sign in in its browser" };
 
+function governorText(data: ConsoleConnections, platform: string, name: string): string {
+  const row = data.accounts.find((account) => account.platform === platform && account.name.replace(/^@/, "").toLowerCase() === name.replace(/^@/, "").toLowerCase());
+  const governor = row?.governor;
+  if (!governor) return "governor: no calls yet";
+  return `governor: ${governor.requests}/${governor.requestsPerDay} requests, ${governor.writes}/${governor.writesPerDay} writes${governor.cooldownSeconds ? `, cooling down ${Math.ceil(governor.cooldownSeconds / 60)} min` : ""}`;
+}
+
 export function renderConnections(data: ConsoleConnections): string {
   if (!data.total) return `No accounts yet in ${data.path}. Add one: log launch, Add an account.`;
   const lines = [`${data.total} account(s) in ${data.path}:`];
   for (const group of data.platforms) {
     lines.push(`${group.label} (${group.accounts.length})`);
     const width = Math.max(...group.accounts.map((account) => account.accountName.length));
-    for (const account of group.accounts) lines.push(`  ${account.accountName.padEnd(width)}  ${account.sessionState ?? "no session yet"}  ${account.browser ? BROWSER_LABELS[account.browser] : "unknown browser"}${account.browserProfile ? "  browser profile" : ""}`);
+    for (const account of group.accounts) lines.push(`  ${account.accountName.padEnd(width)}  ${account.sessionState ?? "no session yet"}  ${account.browser ? BROWSER_LABELS[account.browser] : "unknown browser"}${account.browserProfile ? "  browser profile" : ""}  ${governorText(data, group.platform, account.accountName)}`);
   }
   return lines.join("\n");
 }

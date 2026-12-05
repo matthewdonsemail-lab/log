@@ -45,8 +45,8 @@ export function sessionRoots(env: Env = process.env, home = homedir()): Record<P
   return Object.fromEntries(PLATFORMS.map((platform) => [platform, platform === "facebook" ? env.LOG_FBK_STATE || join(home, ".logCli", "fbk") : platform === "twitter" ? env.LOG_TWITTER_STATE || join(home, ".logCli", "twitter") : join(base, platform)])) as Record<Platform, string>;
 }
 
-export function readConnectionAccounts(env: Env = process.env, home = homedir()): Omit<ConnectionAccount, "lastCheck">[] {
-  const accounts = new Map<string, Omit<ConnectionAccount, "lastCheck">>();
+export function readConnectionAccounts(env: Env = process.env, home = homedir()): Omit<ConnectionAccount, "lastCheck" | "governor">[] {
+  const accounts = new Map<string, Omit<ConnectionAccount, "lastCheck" | "governor">>();
   const fallback = driverOrNull({ browserDriver: null, adsPowerProfileId: null }, env);
   function add(platform: Platform, name: string, facts: { state?: unknown; checkedAt?: unknown; status?: unknown; homeCountry?: unknown; proxy?: unknown; statusReason?: unknown; browser?: BrowserDriverName | null }) {
     const key = `${platform}:${name.replace(/^@/, "").toLowerCase()}`;
