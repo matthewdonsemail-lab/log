@@ -19,7 +19,6 @@ export function renderPlatforms(data: ConsolePlatforms): string {
   return [
     "What log can do and read on each platform. An account action needs that account's cookies; a public read needs no account and is paid from the treg balance.",
     renderTable(["Platform", "Accounts", "Account actions", "Of them writes", "Cookies needed", "Public reads", "Things"], rows),
-    `Public reads are from ${data.treg.repo} at ${data.treg.commit.slice(0, 7)}.`,
   ].join("\n");
 }
 

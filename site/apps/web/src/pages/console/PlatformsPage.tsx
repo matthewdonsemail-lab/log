@@ -66,7 +66,7 @@ export function PlatformsPage() {
         </table>
         {!rows.length ? query.isLoading ? <Spinner className="min-h-0 py-10" label="Reading the platforms" /> : <p role="status" className="p-10 text-center text-sm text-slate-600">{!target ? 'Platforms show while your workspace is connected.' : 'No platforms to show.'}</p> : null}
       </div>
-      {query.data ? <div className="space-y-3 border-t border-slate-200 px-5 py-4"><Legend /><p className="text-sm text-slate-500">Open a platform to see its full schema: every action and read. Public reads come from {query.data.treg.repo} at {query.data.treg.commit.slice(0, 7)}.</p></div> : null}
+      {query.data ? <div className="space-y-3 border-t border-slate-200 px-5 py-4"><Legend /><p className="text-sm text-slate-500">Open a platform to see its full schema: every action and read.</p></div> : null}
     </div>
   </ConsoleLayout>
 }

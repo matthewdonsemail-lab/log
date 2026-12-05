@@ -84,7 +84,6 @@ export function PlatformSchemaPage() {
         <div className="mt-4 rounded-2xl border border-slate-200 bg-white px-5 py-4"><Legend /></div>
         <Actions detail={detail} />
         <Reads detail={detail} />
-        {query.data ? <p className="mt-4 text-sm text-slate-500">Public reads come from {query.data.treg.repo} at {query.data.treg.commit.slice(0, 7)}.</p> : null}
       </>}
   </ConsoleLayout>
 }
