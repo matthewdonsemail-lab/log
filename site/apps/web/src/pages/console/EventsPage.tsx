@@ -8,6 +8,7 @@ import { EventLogo } from './EventLogo'
 import { Link } from 'react-router-dom'
 import { actionText, platformLabel, loadConsoleEvents, eventDuration, eventTime, modelLabel, type ConsoleEvent } from './eventsData'
 import { targetKey } from './consoleClient'
+import { platformPath } from './platformsData'
 import { useConsoleTarget } from './useConsoleTarget'
 
 function EventStatus({ status }: { status: ConsoleEvent['status'] }) {
@@ -74,7 +75,7 @@ export function EventsPage() {
           <tbody className="divide-y divide-slate-100">{rows.map((event) => <tr key={event.id} className="transition-colors hover:bg-blue-50/40">
             <td className="whitespace-nowrap px-4 py-3 text-slate-600"><time dateTime={new Date(event.time).toISOString()}>{eventTime(event.time)}</time></td>
             <td className="px-4 py-3"><EventStatus status={event.status} /></td>
-            {tab === 'firehose' ? <td className="px-4 py-3 font-medium text-slate-700">{event.platform ? <Link to={`/console/platforms?platform=${encodeURIComponent(event.platform)}`} title={`Every action log has on ${platformLabel(event.platform)}`} className="inline-flex items-center gap-2 whitespace-nowrap rounded hover:text-[#1B6FD6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"><EventLogo platform={event.platform} />{platformLabel(event.platform)}</Link> : '—'}</td> : null}
+            {tab === 'firehose' ? <td className="px-4 py-3 font-medium text-slate-700">{event.platform ? <Link to={platformPath(event.platform)} title={`${platformLabel(event.platform)}'s schema: every action and read`} className="inline-flex items-center gap-2 whitespace-nowrap rounded hover:text-[#1B6FD6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"><EventLogo platform={event.platform} />{platformLabel(event.platform)}</Link> : '—'}</td> : null}
             <td className="px-4 py-3"><button type="button" onClick={() => setSelected(event)} aria-label={`Inspect ${event.kind} at ${eventTime(event.time)}`} className="flex items-center gap-3 rounded text-left text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-blue-400"><EventLogo provider={event.provider} /><span className="min-w-0"><span className={`block font-semibold ${event.action ? 'font-mono text-[13px]' : ''} break-words`}>{event.action ? event.action.tool : tab === 'inference' && event.model ? event.model : event.kind}</span><span className="mt-0.5 block text-slate-500">{event.action ? actionText(event.action) : event.type === 'inference' ? (tab === 'inference' ? modelLabel(event) : event.provider === 'local' ? `${event.model}, run locally` : event.model) : 'Event journal'}</span></span></button></td>
             <td className="px-4 py-3 text-slate-600">Workspace</td>
             <td className="whitespace-nowrap px-4 py-3 text-right font-medium tabular-nums text-slate-900">{eventDuration(event.durationMs)}</td>

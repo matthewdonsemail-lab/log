@@ -1,31 +1,30 @@
 import { useQuery } from '@tanstack/react-query'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { Spinner } from '@listeningkit/ui'
 import { useErrorToast } from '@/lib/useErrorToast'
 import { ConsoleLayout, SectionHeading } from './ConsoleLayout'
 import { EventLogo } from './EventLogo'
-import { actionText } from './eventsData'
 import { targetKey } from './consoleClient'
-import { loadConsolePlatforms, needsText, type PlatformDetail, type PlatformRow } from './platformsData'
+import { loadConsolePlatforms, needsText, platformPath, type PlatformRow } from './platformsData'
 import { useConsoleTarget } from './useConsoleTarget'
 
-function Chip({ children, tone = 'slate' }: { children: string; tone?: 'slate' | 'blue' | 'amber' }) {
+export function Chip({ children, tone = 'slate' }: { children: string; tone?: 'slate' | 'blue' | 'amber' }) {
   const tones = { slate: 'border-slate-200 bg-slate-50 text-slate-700', blue: 'border-blue-200 bg-blue-50 text-blue-700', amber: 'border-amber-200 bg-amber-50 text-amber-700' }
   return <span className={`inline-flex items-center rounded border px-1.5 py-0.5 text-xs font-medium ${tones[tone]}`}>{children}</span>
 }
 
-function AccountsCell({ row }: { row: PlatformRow }) {
+export function AccountsCell({ row }: { row: PlatformRow }) {
   if (!row.accounts) return <span className="whitespace-nowrap text-slate-400">No account</span>
   return <span className="whitespace-nowrap tabular-nums">{row.signedIn} of {row.accounts} signed in</span>
 }
 
-function NextStep({ row }: { row: PlatformRow }) {
+export function NextStep({ row }: { row: PlatformRow }) {
   if (!row.accounts) return <Link to="/console/connections" data-platform-next={row.platform} className="whitespace-nowrap font-semibold text-[#1B6FD6] hover:underline">Add an account</Link>
   if (row.signedIn < row.accounts) return <Link to="/console/connections" data-platform-next={row.platform} className="whitespace-nowrap font-semibold text-[#1B6FD6] hover:underline">Sign in</Link>
   return null
 }
 
-function Legend() {
+export function Legend() {
   return <dl className="grid gap-x-6 gap-y-1.5 text-sm text-slate-600 sm:grid-cols-[auto_1fr]" data-platforms-legend>
     <dt className="font-semibold text-slate-800">Account actions</dt><dd>Need a signed-in account. log runs them as that account.</dd>
     <dt className="font-semibold text-slate-800">Cookies needed</dt><dd>The parts of a sign-in log keeps for each account, so it stays signed in.</dd>
@@ -33,29 +32,9 @@ function Legend() {
   </dl>
 }
 
-function Detail({ detail }: { detail: PlatformDetail }) {
-  return <div className="mt-6 grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-2" data-platform-detail={detail.platform}>
-    <section className="min-w-0 rounded-xl border border-slate-200 bg-white">
-      <header className="border-b border-slate-200 px-4 py-3"><h2 className="text-base font-semibold text-slate-900">{detail.label}: account actions ({detail.actions.length})</h2></header>
-      <ul className="max-h-[32rem] divide-y divide-slate-100 overflow-y-auto">{detail.actions.map((action) => <li key={action.tool} className="flex flex-wrap items-center gap-2 px-4 py-2.5 text-sm"><code className="font-semibold text-slate-900">{action.tool}</code><Chip tone={action.effect === 'read' ? 'slate' : 'amber'}>{action.effect}</Chip><span className="text-slate-500">{actionText(action)}</span></li>)}</ul>
-    </section>
-    <section className="min-w-0 rounded-xl border border-slate-200 bg-white">
-      <header className="border-b border-slate-200 px-4 py-3"><h2 className="text-base font-semibold text-slate-900">{detail.label}: public reads ({detail.reads.length})</h2></header>
-      {detail.reads.length ? <ul className="max-h-[32rem] divide-y divide-slate-100 overflow-y-auto">{detail.reads.map((read) => <li key={read.capability} className="px-4 py-2.5 text-sm">
-        <div className="flex flex-wrap items-center gap-2"><code className="font-semibold text-slate-900">{read.capability}</code>{read.thing ? <Chip tone="blue">{read.thing}</Chip> : null}</div>
-        {read.identity.length ? <p className="mt-1 text-slate-600">Asked by {read.identity.map((way) => way.join(' + ')).join(' or ')}</p> : null}
-        {read.fields.length ? <p className="mt-1 break-words text-slate-600">Gives back {read.fields.map((field) => `${field.name}${field.required ? '' : '?'}`).join(', ')}</p> : <p className="mt-1 text-slate-500">No fixed shape yet.</p>}
-      </li>)}</ul> : <p className="p-8 text-center text-sm text-slate-600">treg has nothing for this platform, so log's own tools are the only source.</p>}
-    </section>
-  </div>
-}
-
 export function PlatformsPage() {
   const { target } = useConsoleTarget()
-  const [params, setParams] = useSearchParams()
-  const picked = params.get('platform')
-  const setPicked = (platform: string | null) => setParams(platform ? { platform } : {}, { replace: true })
-  const query = useQuery({ queryKey: ['consolePlatforms', targetKey(target), picked], queryFn: ({ signal }) => loadConsolePlatforms(target!, picked, signal), enabled: Boolean(target), retry: false, refetchOnWindowFocus: false, placeholderData: (previous) => previous })
+  const query = useQuery({ queryKey: ['consolePlatforms', targetKey(target), null], queryFn: ({ signal }) => loadConsolePlatforms(target!, null, signal), enabled: Boolean(target), retry: false, refetchOnWindowFocus: false })
   useErrorToast(query.isError, query.error, 'Could not load what log can do on each platform.')
   const rows = query.data?.platforms ?? []
   return <ConsoleLayout title="Platforms" subtitle="What log can do and read on each platform, and what each needs.">
@@ -74,8 +53,8 @@ export function PlatformsPage() {
             <th scope="col" className="w-[20%] px-4 py-3 font-medium">Things you can read</th>
             <th scope="col" className="w-[12%] px-5 py-3 text-right font-medium">Next step</th>
           </tr></thead>
-          <tbody className="divide-y divide-slate-100">{rows.map((row) => <tr key={row.platform} className={`transition-colors hover:bg-slate-50/60 ${picked === row.platform ? 'bg-blue-50/60' : ''}`}>
-            <th scope="row" className="px-5 py-4 font-normal"><button type="button" aria-pressed={picked === row.platform} onClick={() => setPicked(picked === row.platform ? null : row.platform)} className="flex min-w-0 max-w-full items-center gap-3 rounded text-left font-semibold text-slate-900 outline-none focus-visible:ring-2 focus-visible:ring-blue-400"><span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center text-slate-700"><EventLogo platform={row.platform} /></span><span className="truncate">{row.label}</span></button></th>
+          <tbody className="divide-y divide-slate-100">{rows.map((row) => <tr key={row.platform} className="transition-colors hover:bg-slate-50/60">
+            <th scope="row" className="px-5 py-4 font-normal"><Link to={platformPath(row.platform)} data-platform-link={row.platform} className="flex min-w-0 max-w-full items-center gap-3 rounded text-left font-semibold text-slate-900 outline-none hover:text-[#1B6FD6] focus-visible:ring-2 focus-visible:ring-blue-400"><span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center text-slate-700"><EventLogo platform={row.platform} /></span><span className="truncate">{row.label}</span></Link></th>
             <td className="px-4 py-4 text-slate-700"><AccountsCell row={row} /></td>
             <td className="whitespace-nowrap px-4 py-4 tabular-nums text-slate-700">{row.actions} <span className="text-slate-500">({row.writes} change)</span></td>
             <td className="truncate px-4 py-4 text-slate-700" title={needsText(row.session).join(', ')}>{needsText(row.session).join(', ') || '—'}</td>
@@ -86,8 +65,7 @@ export function PlatformsPage() {
         </table>
         {!rows.length ? query.isLoading ? <Spinner className="min-h-0 py-10" label="Reading the platforms" /> : <p role="status" className="p-10 text-center text-sm text-slate-600">{!target ? 'Platforms show while your workspace is connected.' : 'No platforms to show.'}</p> : null}
       </div>
-      {query.data ? <div className="space-y-3 border-t border-slate-200 px-5 py-4"><Legend /><p className="text-sm text-slate-500">Pick a platform to see every action and read. Public reads come from {query.data.treg.repo} at {query.data.treg.commit.slice(0, 7)}.</p></div> : null}
+      {query.data ? <div className="space-y-3 border-t border-slate-200 px-5 py-4"><Legend /><p className="text-sm text-slate-500">Open a platform to see its full schema: every action and read. Public reads come from {query.data.treg.repo} at {query.data.treg.commit.slice(0, 7)}.</p></div> : null}
     </div>
-    {picked && query.data?.detail?.platform === picked ? <Detail detail={query.data.detail} /> : picked && query.isFetching ? <Spinner className="min-h-0 py-10" label="Reading the platform" /> : null}
   </ConsoleLayout>
 }

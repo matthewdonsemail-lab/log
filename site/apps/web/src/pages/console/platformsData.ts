@@ -82,6 +82,8 @@ export async function loadConsolePlatforms(target: ConsoleTarget, platform: stri
   }
 }
 
+export const platformPath = (platform: string) => `/console/platforms/${encodeURIComponent(platform)}`
+
 export function needsText(session: SessionNeeds): string[] {
   return [...session.cookies, ...session.storage]
 }
