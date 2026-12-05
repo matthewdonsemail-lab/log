@@ -66,7 +66,7 @@ Checked by: code and SubQ
 
 ### REQ-SCHEMA-10: The console shows it on a Platforms screen
 
-The console has a Platforms screen, in the web console at `/console/platforms`, in the terminal console, and as `log console platforms` (MCP `consolePlatforms`). All three read `loadConsolePlatforms`: one row per platform with its account actions, how many of them change something, the cookies they need, its public reads and their things, and how many of the workspace's accounts on it are signed in. With a platform it also gives that platform's actions and reads in full. A platform log doesn't have is refused as `consolePlatformInvalid`. The hosted console reaches the same loader as the `platformsList` console operation through `GET /teams/{teamId}/console/platforms`, a read tool.
+The console has a Platforms screen, in the web console at `/console/platforms`, in the terminal console, and as `log console platforms` (MCP `consolePlatforms`). All three read `loadConsolePlatforms`: one row per platform with its account actions, how many of them change something, the cookies they need, its public reads and their things, and how many of the workspace's accounts on it are signed in. With a platform it also gives that platform's actions and reads in full, without the names of the providers treg uses: the console never shows them. A platform log doesn't have is refused as `consolePlatformInvalid`. The hosted console reaches the same loader as the `platformsList` console operation through `GET /teams/{teamId}/console/platforms`, a read tool.
 
 Checked by: code and SubQ
 

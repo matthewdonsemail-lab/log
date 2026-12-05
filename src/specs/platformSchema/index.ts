@@ -67,6 +67,7 @@ export const platformSchema = {
     'REQ-SCHEMA-10': [
       { kind: 'symbol', file: CONSOLE, name: 'loadConsolePlatforms' },
       { kind: 'symbol', file: CONSOLE, name: 'platformRowOf' },
+      { kind: 'symbol', file: CONSOLE, name: 'consoleDetailOf' },
       { kind: 'symbol', file: CONSOLE_SCREEN, name: 'renderPlatforms' },
       { kind: 'symbol', file: CONSOLE_SCREEN, name: 'runPlatformsScreen' },
       { kind: 'uses', file: OPERATIONS, name: 'loadConsolePlatforms' },
@@ -86,7 +87,7 @@ export const platformSchema = {
     'REQ-SCHEMA-07': noul('Does log platform schema list every platform without one named, show one platform\'s account actions and public reads, show one thing\'s fields and providers with --thing, answer --json, and refuse an unknown thing with schemaThingUnknown, calling no platform and no provider?'),
     'REQ-SCHEMA-08': noul('Does checkPlatformSchemas fail when a schema.yaml does not load, when a platform tool is missing from its actions, when a listed tool is not a tool of that platform, when an effect differs from the command\'s, or when the files name more than one treg commit; and is it run by bun run check and the pre-commit hook?'),
     'REQ-SCHEMA-09': noul('Does log new platform write src/<name>/schema.yaml listing the new platform\'s session check as an account action, with no treg reads and the treg commit the other schema files name?'),
-    'REQ-SCHEMA-10': noul('Does loadConsolePlatforms give one row per platform from its schema.yaml (account actions, how many are not reads, the session needs, public reads and their things) with how many of the workspace\'s accounts on it are signed in, add the full view of one platform when one is named, and throw consolePlatformInvalid for a name that is no platform; and do the terminal screen, log console platforms, the local web API and the platformsList console operation all read that one loader?'),
+    'REQ-SCHEMA-10': noul('Does loadConsolePlatforms give one row per platform from its schema.yaml (account actions, how many are not reads, the session needs, public reads and their things) with how many of the workspace\'s accounts on it are signed in, add the full view of one platform when one is named with every read\'s providers emptied by consoleDetailOf, and throw consolePlatformInvalid for a name that is no platform; and do the terminal screen, log console platforms, the local web API and the platformsList console operation all read that one loader?'),
     unspecifiedBehavior: noul('Does the platform schema code call a platform, call treg, spend money or read an account\'s cookie values, by a route the specification does not describe?'),
   },
   assertions: {

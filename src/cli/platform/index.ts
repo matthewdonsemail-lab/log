@@ -28,7 +28,7 @@ export function needsLine(needs: SessionNeeds): string {
 }
 
 function readLines(read: ReadView): string[] {
-  const head = `  ${read.capability} (public read, paid from the treg balance; providers: ${read.providers.join(", ")})`;
+  const head = `  ${read.capability} (public read, paid from the treg balance${read.providers.length ? `; providers: ${read.providers.join(", ")}` : ""})`;
   if (!read.contract) return [head, "    no fixed shape yet: each provider returns its own"];
   const named = (read.identity ?? []).map((variant) => variant.join(" + ")).join(" | ");
   const fields = Object.entries(read.fields ?? {}).map(([name, field]) => `${name}: ${field.type}${field.required ? " (always)" : ""}`);

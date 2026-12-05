@@ -4,7 +4,7 @@ export type SessionNeeds = { cookies: string[]; storage: string[] }
 export type PlatformRow = { platform: string; label: string; session: SessionNeeds; accounts: number; signedIn: number; actions: number; writes: number; reads: number; things: string[] }
 export type PlatformAction = { tool: string; effect: string; fills: string | null }
 export type PlatformField = { name: string; type: string; required: boolean }
-export type PlatformRead = { capability: string; contract: boolean; thing: string | null; identity: string[][]; fields: PlatformField[]; providers: string[] }
+export type PlatformRead = { capability: string; contract: boolean; thing: string | null; identity: string[][]; fields: PlatformField[] }
 export type PlatformDetail = { platform: string; label: string; session: SessionNeeds; actions: PlatformAction[]; reads: PlatformRead[] }
 export type ConsolePlatforms = { schemaVersion: 1; source: 'workspace'; generatedAt: string; treg: { repo: string; commit: string }; platforms: PlatformRow[]; detail: PlatformDetail | null }
 
@@ -57,7 +57,6 @@ function detailOf(value: unknown): PlatformDetail {
         thing: read.thing === undefined ? null : name(read.thing),
         identity: identity.map((way) => names(way, 8)),
         fields: Object.entries(fields).map(([field, spec]) => ({ name: name(field), type: name(record(spec).type), required: record(spec).required === true })),
-        providers: names(read.providers, 64),
       }
     }),
   }

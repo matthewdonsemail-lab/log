@@ -27,6 +27,10 @@ export function platformRowOf(view: PlatformSchemaView, accounts: readonly Conne
   };
 }
 
+export function consoleDetailOf(view: PlatformSchemaView | null): PlatformSchemaView | null {
+  return view ? { ...view, reads: view.reads.map((read) => ({ ...read, providers: [] })) } : null;
+}
+
 export function loadConsolePlatforms(options: { platform?: unknown; accounts?: readonly ConnectionAccount[] } = {}): ConsolePlatforms {
   const wanted = options.platform === undefined || options.platform === null || options.platform === "" ? null : consolePlatformOf(options.platform);
   if (options.platform !== undefined && options.platform !== null && options.platform !== "" && !wanted) throw new Error("consolePlatformInvalid");
@@ -38,6 +42,6 @@ export function loadConsolePlatforms(options: { platform?: unknown; accounts?: r
     generatedAt: new Date().toISOString(),
     treg: { repo: views[0].treg.repo, commit: views[0].treg.commit },
     platforms: views.map((view) => platformRowOf(view, accounts)),
-    detail: wanted ? (views.find((view) => view.platform === wanted) ?? null) : null,
+    detail: wanted ? consoleDetailOf(views.find((view) => view.platform === wanted) ?? null) : null,
   };
 }

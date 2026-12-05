@@ -29,9 +29,9 @@ function Detail({ detail }: { detail: PlatformDetail }) {
     <section className="min-w-0 rounded-xl border border-slate-200 bg-white">
       <header className="border-b border-slate-200 px-4 py-3"><h2 className="text-base font-semibold text-slate-900">{detail.label}: public reads ({detail.reads.length})</h2><p className="mt-1 text-sm text-slate-600">No account needed. Each is paid from the treg balance.</p></header>
       {detail.reads.length ? <ul className="max-h-[32rem] divide-y divide-slate-100 overflow-y-auto">{detail.reads.map((read) => <li key={read.capability} className="px-4 py-2.5 text-sm">
-        <div className="flex flex-wrap items-center gap-2"><code className="font-semibold text-slate-900">{read.capability}</code>{read.thing ? <Chip tone="blue">{read.thing}</Chip> : null}<span className="text-slate-500">from {read.providers.join(', ')}</span></div>
+        <div className="flex flex-wrap items-center gap-2"><code className="font-semibold text-slate-900">{read.capability}</code>{read.thing ? <Chip tone="blue">{read.thing}</Chip> : null}</div>
         {read.identity.length ? <p className="mt-1 text-slate-600">Asked by {read.identity.map((way) => way.join(' + ')).join(' or ')}</p> : null}
-        {read.fields.length ? <p className="mt-1 break-words text-slate-600">Gives back {read.fields.map((field) => `${field.name}${field.required ? '' : '?'}`).join(', ')}</p> : <p className="mt-1 text-slate-500">Each provider returns its own shape.</p>}
+        {read.fields.length ? <p className="mt-1 break-words text-slate-600">Gives back {read.fields.map((field) => `${field.name}${field.required ? '' : '?'}`).join(', ')}</p> : <p className="mt-1 text-slate-500">No fixed shape yet.</p>}
       </li>)}</ul> : <p className="p-8 text-center text-sm text-slate-600">treg has nothing for this platform, so log's own tools are the only source.</p>}
     </section>
   </div>
