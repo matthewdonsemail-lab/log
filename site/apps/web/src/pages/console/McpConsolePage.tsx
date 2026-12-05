@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { HarnessTile } from './agentPlatforms'
+import { HarnessLogo } from './agentPlatforms'
+import { GET_LOG_CARD_CLASS, GET_LOG_CARD_STYLE, GetLogCardContent } from '../../landing/GetLogCard'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, errorText, HOSTED_MCP_URL, useSelectedTeam, type ConsentRequestView, type GrantView } from '@/lib/controlApi'
 import { ConsoleLayout, SectionHeading } from './ConsoleLayout'
@@ -140,18 +141,13 @@ function LocalAiClients() {
   if (query.isError || !query.data) return <p className="text-sm text-slate-600"><button type="button" onClick={() => query.refetch()} className="font-semibold underline">Try again</button></p>
   const clients = query.data.clients
   const client = clients.find((item) => item.id === params.get('client')) ?? null
+  const card = (item: ConsoleAiClients['clients'][number]) => <button key={item.id} type="button" data-ai-client={item.id} aria-label={'Set up ' + item.label} onClick={() => setParams({ client: item.id }, { replace: true })} className={GET_LOG_CARD_CLASS + ' focus-visible:ring-4 focus-visible:ring-blue-300'} style={GET_LOG_CARD_STYLE}><GetLogCardContent agent={item.label} logo={<HarnessLogo harness={item.id} label={item.label} />} /></button>
+  if (!client) return <section className="flex flex-col gap-4">{clients.map(card)}</section>
   return (
     <section>
-      <div role="radiogroup" aria-label="AI client" className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        {clients.map((item) => {
-          const chosen = item.id === client?.id
-          return <button key={item.id} type="button" role="radio" aria-checked={chosen} data-ai-client={item.id} onClick={() => setParams({ client: item.id }, { replace: true })} className={'flex min-w-0 items-center gap-3 rounded-2xl border bg-white p-4 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-blue-300 ' + (chosen ? 'border-[#2A8CFF] ring-2 ring-[#2A8CFF]/25' : 'border-slate-200 hover:bg-slate-50')}>
-            <HarnessTile harness={item.id} label={item.label} />
-            <span className="min-w-0"><span className="block truncate font-semibold text-slate-900">{item.label}</span><span className="block text-xs text-slate-500">{chosen ? 'Configuring' : 'Configure'}</span></span>
-          </button>
-        })}
-      </div>
-      {client ? <ClientSetup key={client.id} client={client} /> : <p className="mt-6 text-sm text-slate-500">Pick a client to see how to connect it.</p>}
+      {card(client)}
+      <div className="mx-auto mt-4 flex max-w-3xl justify-end"><button type="button" onClick={() => setParams({}, { replace: true })} className="text-sm font-semibold text-[#1B6FD6] hover:underline">← Other AI clients</button></div>
+      <div className="mx-auto max-w-3xl"><ClientSetup key={client.id} client={client} /></div>
     </section>
   )
 }
