@@ -15,8 +15,8 @@ function usageText(event: ConsoleEvent): string {
 export function renderEvents(data: ConsoleEventList, filter: ConsoleEventFilter = {}): string {
   const scope = [filter.kind ? `kind ${filter.kind}` : "", filter.status ? `status ${filter.status}` : ""].filter(Boolean).join(", ");
   if (!data.total) return `No events${scope ? ` match ${scope}` : " in log.db yet"}.`;
-  const rows = data.events.map((event) => [utcText(event.time), event.status, event.action ? `${event.kind}: ${event.action.tool} (${event.action.effect}${event.action.fills ? `, ${event.action.fills}` : ""})` : event.kind, event.model ? `${event.model}${event.provider === "local" ? " (local)" : ""}` : "-", event.durationMs === null ? "-" : msText(event.durationMs), usageText(event)]);
-  return [renderTable(["Time", "Status", "Kind", "Model", "Duration", "Usage"], rows), `Page ${data.page + 1} of ${data.pageCount}, ${data.total} event(s)${scope ? ` (${scope})` : ""}.`].join("\n");
+  const rows = data.events.map((event) => [utcText(event.time), event.status, event.action ? `${event.kind}: ${event.action.tool} (${event.action.effect}${event.action.fills ? `, ${event.action.fills}` : ""})` : event.kind, event.by === "you" ? "you, by hand" : event.by ?? "-", event.model ? `${event.model}${event.provider === "local" ? " (local)" : ""}` : "-", event.durationMs === null ? "-" : msText(event.durationMs), usageText(event)]);
+  return [renderTable(["Time", "Status", "Kind", "By", "Model", "Duration", "Usage"], rows), `Page ${data.page + 1} of ${data.pageCount}, ${data.total} event(s)${scope ? ` (${scope})` : ""}.`].join("\n");
 }
 
 export async function runEventsScreen(ui: ConsoleUi): Promise<void> {

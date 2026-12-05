@@ -6,13 +6,19 @@ import { Spinner } from '@listeningkit/ui'
 import { useErrorToast } from '@/lib/useErrorToast'
 import { EventLogo } from './EventLogo'
 import { Link } from 'react-router-dom'
-import { actionText, platformLabel, loadConsoleEvents, eventDuration, eventTime, modelLabel, type ConsoleEvent } from './eventsData'
+import { actionText, BY_TEXT, platformLabel, loadConsoleEvents, eventDuration, eventTime, modelLabel, type ConsoleEvent } from './eventsData'
 import { targetKey } from './consoleClient'
 import { platformPath } from './platformsData'
 import { useConsoleTarget } from './useConsoleTarget'
 
 function EventStatus({ status }: { status: ConsoleEvent['status'] }) {
   return <span className={`inline-flex items-center gap-1.5 rounded border px-2 py-0.5 text-sm font-medium ${status === 'failed' ? 'border-red-300 bg-red-50 text-red-700' : 'border-slate-200 bg-slate-50 text-slate-700'}`}><span className={`size-1.5 rounded-full ${status === 'failed' ? 'bg-red-500' : 'bg-[#2A8CFF]'}`} />{status === 'failed' ? 'Failed' : status === 'succeeded' ? 'OK' : status === 'recorded' ? 'Recorded' : 'Unknown'}</span>
+}
+
+function EventBy({ by }: { by: ConsoleEvent['by'] }) {
+  if (!by) return <span className="text-slate-400">—</span>
+  const tone = by === 'you' ? 'border-amber-200 bg-amber-50 text-amber-800' : by === 'log' ? 'border-blue-200 bg-blue-50 text-blue-700' : 'border-slate-200 bg-slate-50 text-slate-600'
+  return <span data-event-by={by} className={`inline-flex whitespace-nowrap rounded border px-2 py-0.5 text-sm font-medium ${tone}`}>{BY_TEXT[by]}</span>
 }
 
 function EventName({ event, tab, onOpen }: { event: ConsoleEvent; tab: 'firehose' | 'inference'; onOpen: () => void }) {
@@ -34,6 +40,7 @@ function EventDetails({ event, onClose }: { event: ConsoleEvent; onClose: () => 
   const fields = [
     ['Time (UTC)', eventTime(event.time)],
     ['Event type', event.kind],
+    ...(event.by ? [['By', BY_TEXT[event.by]]] : []),
     ...(event.about ? [['What it means', event.about]] : []),
     ...(event.action ? [['Action', event.action.tool], ['What it does', actionText(event.action)]] : []),
     ...(event.platform ? [['Platform', platformLabel(event.platform)]] : []),
@@ -82,14 +89,15 @@ export function EventsPage() {
     {query.isError ? <div className="mb-4 rounded-lg border border-slate-200 bg-white p-4 text-sm text-slate-600"><button type="button" onClick={() => query.refetch()} className="font-semibold underline">Try again</button></div> : null}
     <div className="overflow-hidden rounded-xl border border-slate-200 bg-white" aria-busy={query.isLoading}>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[880px] text-left text-sm">
+        <table className="w-full min-w-[1100px] text-left text-sm">
           <caption className="sr-only">{tab === 'inference' ? 'Inference' : 'Firehose'} events, newest first</caption>
-          <thead className="border-b border-slate-200 bg-slate-50 text-slate-600"><tr>{['Time (UTC)', 'Status', ...(tab === 'firehose' ? ['Platform'] : []), tab === 'inference' ? 'Model' : 'Event type', 'Workspace', 'Duration', 'Usage'].map((label, index) => <th key={label} scope="col" className={`whitespace-nowrap px-4 py-3 font-medium ${index >= (tab === 'firehose' ? 5 : 4) ? 'text-right' : ''} ${label === 'Model' || label === 'Event type' ? 'w-[40%]' : ''}`}>{label}</th>)}</tr></thead>
+          <thead className="border-b border-slate-200 bg-slate-50 text-slate-600"><tr>{['Time (UTC)', 'Status', ...(tab === 'firehose' ? ['Platform'] : []), tab === 'inference' ? 'Model' : 'Event type', 'By', 'Workspace', 'Duration', 'Usage'].map((label, index) => <th key={label} scope="col" className={`whitespace-nowrap px-4 py-3 font-medium ${index >= (tab === 'firehose' ? 6 : 5) ? 'text-right' : ''} ${label === 'Model' || label === 'Event type' ? 'w-[40%]' : ''}`}>{label}</th>)}</tr></thead>
           <tbody className="divide-y divide-slate-100">{rows.map((event) => <tr key={event.id} className="transition-colors hover:bg-blue-50/40">
             <td className="whitespace-nowrap px-4 py-3 text-slate-600"><time dateTime={new Date(event.time).toISOString()}>{eventTime(event.time)}</time></td>
             <td className="px-4 py-3"><EventStatus status={event.status} /></td>
             {tab === 'firehose' ? <td className="w-16 px-4 py-3 text-slate-700">{event.platform ? <Link to={platformPath(event.platform)} title={platformLabel(event.platform)} aria-label={`${platformLabel(event.platform)}: its schema`} className="inline-flex size-8 items-center justify-center rounded hover:text-[#1B6FD6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"><EventLogo platform={event.platform} /></Link> : '—'}</td> : null}
             <td className="max-w-0 px-4 py-3"><EventName event={event} tab={tab} onOpen={() => setSelected(event)} /></td>
+            <td className="px-4 py-3"><EventBy by={event.by} /></td>
             <td className="px-4 py-3 text-slate-600">Workspace</td>
             <td className="whitespace-nowrap px-4 py-3 text-right font-medium tabular-nums text-slate-900">{eventDuration(event.durationMs)}</td>
             <td className="whitespace-nowrap px-4 py-3 text-right font-medium tabular-nums text-slate-900">{event.usage?.type === 'tokens' ? `${(event.usage.input + event.usage.output).toLocaleString()} tokens` : event.usage?.type === 'balance' ? `$${event.usage.amount.toFixed(4)} balance` : '—'}</td>

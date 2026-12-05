@@ -1,6 +1,6 @@
 import { DERIVED_EVENT_TYPES } from "../../storage/platform/types.ts";
 import { INTERNAL_TYPES, KNOWN_TYPES } from "../store/types.ts";
-import { EVENT_TYPES, UNRECOGNISED_LABEL } from "./types.ts";
+import { DOER_TEXT, EVENT_TYPES, UNRECOGNISED_LABEL } from "./types.ts";
 import type { EventTypeDoc } from "./types.ts";
 
 export function recordedEventTypes(): string[] {
@@ -10,7 +10,7 @@ export function recordedEventTypes(): string[] {
 export function eventTypeOf(type: string, platform: string): EventTypeDoc {
   const doc = EVENT_TYPES[type];
   if (doc) return doc;
-  return { label: UNRECOGNISED_LABEL, about: `${platform} sent "${type}", which log doesn't recognise yet; its raw payload is kept for analysis.` };
+  return { label: UNRECOGNISED_LABEL, by: "them", about: `${platform} sent "${type}", which log doesn't recognise yet; its raw payload is kept for analysis.` };
 }
 
 export function eventTypeProblems(): string[] {
@@ -26,7 +26,7 @@ export function eventTypeProblems(): string[] {
 export function eventTypesMarkdown(): string {
   const platforms = (type: string) => Object.entries(KNOWN_TYPES).filter(([, types]) => types.includes(type)).map(([platform]) => platform);
   const source = (type: string) => (INTERNAL_TYPES.includes(type) ? "log, internal" : DERIVED_EVENT_TYPES.includes(type) ? "log, from other events" : platforms(type).join(", "));
-  const rows = recordedEventTypes().map((type) => `| \`${type}\` | ${EVENT_TYPES[type].label} | ${source(type)} | ${EVENT_TYPES[type].about} |`);
+  const rows = recordedEventTypes().map((type) => `| \`${type}\` | ${EVENT_TYPES[type].label} | ${source(type)} | ${DOER_TEXT[EVENT_TYPES[type].by]} | ${EVENT_TYPES[type].about} |`);
   return [
     "# Event types",
     "",
@@ -35,8 +35,10 @@ export function eventTypesMarkdown(): string {
     "",
     `A platform event log doesn't recognise yet is stored with its raw payload and shows on Events as "${UNRECOGNISED_LABEL}", with its raw type, so it can be looked into and named here.`,
     "",
-    "| Type | Name | Recorded from | What it means |",
-    "|---|---|---|---|",
+    "Done by says who did what the event records. For your own account's messages and X activity, Events tells the two apart per event: log when log's own record of what it sent (the `partSent` and `logWrite` actions) holds that message or post, and you by hand otherwise.",
+    "",
+    "| Type | Name | Recorded from | Done by | What it means |",
+    "|---|---|---|---|---|",
     ...rows,
     "",
     "## Related",

@@ -9,6 +9,7 @@ export type ConsoleEvent = {
   provider: 'subq' | 'jev' | 'local' | null
   purpose: string | null
   about: string | null
+  by: 'you' | 'log' | 'them' | null
   action: { tool: string; effect: string; fills: string | null } | null
   platform: string | null
   durationMs: number | null
@@ -53,6 +54,7 @@ export async function loadConsoleEvents(target: ConsoleTarget, signal?: AbortSig
     const provider = optional(row.provider, (value) => { if (typeof value !== 'string' || !providers.has(value)) throw new Error('consoleResponseInvalid'); return value as NonNullable<ConsoleEvent['provider']> }) ?? (model === 'SubQ' ? 'subq' : model === 'Jev' ? 'jev' : null)
     const purpose = optional(row.purpose, (value) => text(value, /^[^<>]{1,240}$/))
     const about = optional(row.about, (value) => text(value, /^[^<>]{1,400}$/))
+    const by = optional(row.by, (value) => { if (value !== 'you' && value !== 'log' && value !== 'them') throw new Error('consoleResponseInvalid'); return value as NonNullable<ConsoleEvent['by']> })
     const action = optional(row.action, (value) => { const source = record(value); return { tool: text(source.tool), effect: text(source.effect), fills: optional(source.fills, (fills) => text(fills)) } })
     if ((row.type === 'event' && model !== null) || (row.type === 'inference' && (model === null || provider === null)) || (row.kind === 'Action run') !== (action !== null)) throw new Error('consoleResponseInvalid')
     if (row.platform !== null && (typeof row.platform !== 'string' || !/^[a-z][a-zA-Z0-9]{1,31}$/.test(row.platform))) throw new Error('consoleResponseInvalid')
@@ -63,7 +65,7 @@ export async function loadConsoleEvents(target: ConsoleTarget, signal?: AbortSig
       else if (source.type === 'balance') usage = { type: 'balance', amount: numeric(source.amount) }
       else throw new Error('consoleResponseInvalid')
     }
-    return { id: row.id, type: row.type, time: numeric(row.time), status: row.status as ConsoleEvent['status'], kind: row.kind, model, provider, purpose, about, action, platform: row.platform as ConsoleEvent['platform'], durationMs: row.durationMs === null ? null : numeric(row.durationMs), usage }
+    return { id: row.id, type: row.type, time: numeric(row.time), status: row.status as ConsoleEvent['status'], kind: row.kind, model, provider, purpose, about, by, action, platform: row.platform as ConsoleEvent['platform'], durationMs: row.durationMs === null ? null : numeric(row.durationMs), usage }
   })
   return { schemaVersion: 1, source: 'workspace', generatedAt: body.generatedAt, events }
 }
@@ -77,4 +79,6 @@ export const actionText = (action: NonNullable<ConsoleEvent['action']>) => actio
 export const modelLabel = (event: ConsoleEvent) => event.provider === 'local' ? `Local model${event.purpose ? `: ${event.purpose}` : ''}` : event.model ?? ''
 
 export const eventTime = (time: number) => new Date(time).toLocaleString('en', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false, timeZone: 'UTC' })
+export const BY_TEXT: Record<NonNullable<ConsoleEvent['by']>, string> = { you: 'You, by hand', log: 'log', them: 'Someone else' }
+
 export const eventDuration = (ms: number | null) => ms === null ? '—' : `${(ms / 1000).toFixed(2)} s`
