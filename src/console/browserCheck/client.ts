@@ -15,7 +15,7 @@ import { BROWSER_ACTIONS, VERIFIED_FOR_MS } from "./types.ts";
 import type { BrowserAction, BrowserCheckFrame, BrowserCheckPhase, BrowserCheckView, BrowserToolCaller } from "./types.ts";
 
 type Env = Record<string, string | undefined>;
-type Proof = { generation: string; revision: string; at: number };
+type Proof = { generation: string; address: string; at: number };
 
 const PROOF_SCOPE = "browserCheckProof" as const;
 
@@ -100,7 +100,7 @@ export async function browserCheckView(account: ConnectionAccount, env: Env = pr
   const navigable = { canNavigate: true, canGoBack: true, canInteract: viewer.canInteract };
   if (viewer.phase === "signInRequired") return { ...view, ...navigable, phase: "signInRequired", canInteract: true, canResolve: hasLogin(rowOf(account, env)) };
   const proof = proofOf(account.id);
-  if (proof && proof.generation === viewer.generation && proof.revision === viewer.revision && browserCheckDeps.now() - proof.at < VERIFIED_FOR_MS) return { ...view, ...navigable, phase: "verified", canComplete: true };
+  if (proof && proof.generation === viewer.generation && proof.address === (viewer.address ?? "") && browserCheckDeps.now() - proof.at < VERIFIED_FOR_MS) return { ...view, ...navigable, phase: "verified", canComplete: true };
   return { ...view, ...navigable, phase: "ready" };
 }
 
@@ -135,7 +135,7 @@ export async function actOnBrowser(account: ConnectionAccount, action: unknown, 
   }
   if (before.phase === "busy") throw new Error("browserBusy");
   if (!before.generation) throw new Error("browserMissing");
-  sameView(before, input);
+  sameView(before, step === "verify" ? { generation: input.generation } : input);
   if (step === "back" || step === "reload") {
     if (!before.canNavigate || (step === "reload" && !before.address)) throw new Error("browserInputStopped");
     confirmed(await callTool("inspectDo", { account: account.name, action: step === "back" ? "back" : "goto", ...(step === "reload" ? { values: [before.address] } : {}), goal: GOAL, json: true, waitMs: 50000 }));
@@ -150,8 +150,8 @@ export async function actOnBrowser(account: ConnectionAccount, action: unknown, 
   if (!["ready", "verified", "signInRequired"].includes(before.phase)) throw new Error("browserInputStopped");
   confirmed(await callTool("inspectDo", { account: account.name, action: "snapshot", goal: GOAL, json: true, waitMs: 50000 }));
   const after = await browserCheckView(account, env);
-  if (after.phase === "ready" && after.generation && after.revision) {
-    keepProof(account.id, { generation: after.generation, revision: after.revision, at: browserCheckDeps.now() });
+  if (after.phase === "ready" && after.generation) {
+    keepProof(account.id, { generation: after.generation, address: after.address ?? "", at: browserCheckDeps.now() });
     return browserCheckView(account, env);
   }
   return after;
@@ -159,7 +159,7 @@ export async function actOnBrowser(account: ConnectionAccount, action: unknown, 
 
 export async function saveBrowserState(account: ConnectionAccount, input: { generation?: unknown; revision?: unknown }, callTool: BrowserToolCaller, env: Env = process.env): Promise<BrowserCheckView> {
   const before = await browserCheckView(account, env);
-  sameView(before, input);
+  sameView(before, { generation: input.generation });
   if (before.phase !== "verified" || !before.canComplete) throw new Error("browserCheckUnresolved");
   confirmed(await callTool("inspectDo", { account: account.name, action: "saveState", goal: GOAL, json: true, waitMs: 50000 }));
   browserCheckDeps.record(account.id, "signedIn");
