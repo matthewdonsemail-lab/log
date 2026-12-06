@@ -127,13 +127,13 @@ export function behindLine(behind: readonly InboxMessage[]): string | null {
   return `>>> ALREADY BEHIND THE OWNER'S LAST MESSAGE (${behind.length}): ${who}. They landed late and the owner wrote in that chat after them, so there is nothing to answer and nothing to report one by one.`
 }
 
-export function readPending(reader: string, options: { stored?: boolean; read?: ChatRead; byHand?: (reader: string) => string | null } = {}): PendingRead {
+export function readPending(reader: string, options: { stored?: boolean; conversations?: boolean; read?: ChatRead; byHand?: (reader: string) => string | null } = {}): PendingRead {
   const alerts = takeAlerts(reader)
   const judged = judgedMessages(withoutIgnored(takePending(reader)).map((m) => ({ ...m, text: inboxTextWithVoiceNotes(m) })))
   const messages = judged.messages
   const { fresh, behind, conversations } = againstTheDb(messages, options.read)
   const loud = alerts.length ? [ONE_PROCESS_LINE, ...alerts].join('\n') : ''
   const hand = (options.byHand ?? safeByHand)(reader)
-  const text = [loud, judged.alerts.join('\n'), inboxContext(fresh), hand, ...conversations, behindLine(behind), claimContext(fresh), options.stored ? storedInboxContext(twitterAccounts()) : null].filter(Boolean).join('\n\n')
+  const text = [loud, judged.alerts.join('\n'), inboxContext(fresh), hand, ...(options.conversations ? conversations : []), behindLine(behind), claimContext(fresh), options.stored ? storedInboxContext(twitterAccounts()) : null].filter(Boolean).join('\n\n')
   return { reader, messages, alerts, text: text || null }
 }

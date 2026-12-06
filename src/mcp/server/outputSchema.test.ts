@@ -15,6 +15,7 @@ import { CARDS } from "../apps/cards.ts";
 import { MACHINE_TOOL, REPORT_TOOL } from "../apps/report/index.ts";
 import { MAP_TOOL } from "../apps/report/types.ts";
 import { MEMORY_MAP_KIT_ENV, MEMORY_MAP_TOOL } from "../apps/memoryMap/types.ts";
+import { KIT_CARDS_TOOL } from "../apps/kitCards/types.ts";
 import { createLogMcpServer, TOOL_RESULT_SCHEMA } from "./index.ts";
 import { LOADS_EVERY_TOOL_MS } from "../../../scripts/tests/timeouts.ts";
 
@@ -35,6 +36,13 @@ const SAMPLES: Record<string, { args: Record<string, unknown>; ok: boolean }[]> 
     { args: {}, ok: true },
     { args: { query: "invoice", grouping: "people" }, ok: true },
     { args: { person: "nobody_here_at_all" }, ok: false },
+  ],
+  [KIT_CARDS_TOOL]: [
+    { args: { cards: [{ family: "ask", head: { title: "Which one?" }, parts: [{ kind: "text", markdown: "Pick one." }], buttons: [{ label: "The first" }] }] }, ok: true },
+    { args: { cards: [{ item: { face: "conversation", person: "Sam", turns: [{ text: "hello" }] } }] }, ok: true },
+    { args: { cards: [{ parts: [{ kind: "facts", facts: [{ label: "Dinner", value: "8:00 PM", was: "7:30" }] }] }] }, ok: true },
+    { args: { cards: [{ head: {} }] }, ok: false },
+    { args: {}, ok: false },
   ],
   [MAP_TOOL]: [
     { args: {}, ok: true },

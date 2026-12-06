@@ -4,7 +4,7 @@ import { placeNameOf } from '../../storage/platform/helpers/places'
 import { logDbMemoryStore } from '../helpers/store'
 import { matchesQuery, regionsOf } from './helpers/index'
 import { FACT_TITLES, FACT_TOPICS, MEDIA_TOPICS, MEDIA_WORDS, OWNER_SLOTS, MEMORY_MAP_GROUPING_WORDS, MEMORY_MAP_LIMITS, MEMORY_MAP_OWN_APP, NOTE_TOPICS } from './types'
-import type { MemoryMap, MemoryMapAsk, MemoryMapGrouping, MemoryMapItem, MemoryMapLine, PersonThread, PersonThreadAsk } from './types'
+import type { MemoryMap, MemoryMapAsk, MemoryMapGrouping, MemoryMapItem, MemoryMapLine, PersonThread, PersonThreadAsk, ChatThreadAsk } from './types'
 
 interface FactLine {
   factId: string
@@ -193,6 +193,32 @@ export function personThreadOf(handle: Database, ask: PersonThreadAsk): PersonTh
   }
 }
 
+export function chatThreadOf(handle: Database, ask: ChatThreadAsk): PersonThread | null {
+  if (!ask.conversationId.trim() || !tableExists(handle, 'messages') || !tableExists(handle, 'chats')) return null
+  const where = ['c.conversationId = ?', ...(ask.platform ? ['c.platform = ?'] : []), ...(ask.account ? ['c.account = ?'] : [])].join(' AND ')
+  const chat = handle.prepare(`SELECT c.chatId AS chatId, c.platform AS platform, c.account AS account, c.conversationId AS conversationId, c.kind AS kind, c.name AS name, (SELECT MAX(m.sentAtMs) FROM messages m WHERE m.chatId = c.chatId) AS lastAtMs, (SELECT COUNT(*) FROM messages n WHERE n.chatId = c.chatId) AS total FROM chats c WHERE ${where} ORDER BY lastAtMs DESC LIMIT 1`).get(ask.conversationId.trim(), ...(ask.platform ? [ask.platform.toLowerCase()] : []), ...(ask.account ? [ask.account] : [])) as (DirectChat & { kind: string | null; name: string | null }) | null
+  if (!chat) return null
+  const hated = hatedNow(handle)
+  const rows = handle.prepare(`${linePick(handle)} WHERE m.chatId = ? AND m.text IS NOT NULL AND m.text != '' ORDER BY m.sentAtMs DESC LIMIT ?`).all(chat.chatId, MEMORY_MAP_LIMITS.threadLines) as ChatLine[]
+  const lines = rows.reverse().map(lineOf(handle, chat, MEMORY_MAP_LIMITS.threadLine)).filter((line) => !line.who || !hated.has(nameKey(line.who)))
+  const group = chat.kind !== 'dm'
+  const person = group ? (roomNameOf(handle, chat.kind, chat.name, chat) ?? 'A group chat') : (lines.find((line) => !line.mine && line.who)?.who ?? chat.name ?? 'Someone')
+  if (!group && hated.has(nameKey(person))) return null
+  return {
+    person,
+    app: appOf(chat.platform),
+    platform: chat.platform,
+    account: chat.account,
+    conversationId: chat.conversationId,
+    avatar: group ? null : (lines.find((line) => !line.mine)?.avatar ?? null),
+    lines,
+    facts: [],
+    total: chat.total,
+    rev: `${chat.chatId}:${chat.total}:${chat.lastAtMs ?? 0}`,
+    group,
+  }
+}
+
 function spotOf(handle: Database, messageKey: string | null): ChatSpot | null {
   if (!messageKey || !tableExists(handle, 'messages')) return null
   return (handle.prepare('SELECT m.chatId AS chatId, m.sentAtMs AS sentAtMs, c.name AS name, c.kind AS kind, c.platform AS platform, c.account AS account, c.conversationId AS conversationId FROM messages m JOIN chats c ON c.chatId = m.chatId WHERE m.messageKey = ?').get(messageKey) as ChatSpot | null) ?? null
@@ -213,18 +239,32 @@ export function noteItems(handle: Database): MemoryMapItem[] {
     .map((article) => ({ id: `note:${article.key}`, kind: 'note' as const, title: cut(article.title || article.key, MEMORY_MAP_LIMITS.title), preview: cut(article.body, MEMORY_MAP_LIMITS.preview), body: cut(article.body, MEMORY_MAP_LIMITS.body), at: article.syncedAt || null, topic: NOTE_TOPICS[article.kind] ?? 'Notes', app: MEMORY_MAP_OWN_APP, person: null, ring: null, source: article.source || article.key, mine: false, lines: [], avatar: null }))
 }
 
-export function factItems(handle: Database, most: number): MemoryMapItem[] {
+export function factItems(handle: Database, most: number, slots: readonly string[] | null = null, withLines: boolean = true, words: readonly string[] = []): MemoryMapItem[] {
   if (!tableExists(handle, 'personFacts') || !tableExists(handle, 'identityProfiles')) return []
-  const rows = handle.prepare('SELECT f.factId AS factId, f.platform AS platform, f.slot AS slot, f.text AS text, f.quote AS quote, f.sourceMessageKeys AS sourceMessageKeys, f.validFrom AS validFrom, p.name AS personName, i.handle AS handle, i.displayName AS displayName, r.ring AS ring, a.avatarHash AS avatarHash FROM personFacts f LEFT JOIN persons p ON p.personId = f.personId LEFT JOIN identities i ON i.platform = f.platform AND i.userId = f.userId LEFT JOIN networkRings r ON r.platform = f.platform AND r.userId = f.userId LEFT JOIN identityProfiles a ON a.platform = f.platform AND a.userId = f.userId WHERE f.closedAt IS NULL ORDER BY f.validFrom DESC LIMIT ?').all(most) as FactLine[]
+  const onlySlots = slots?.length ? ` AND f.slot IN (${slots.map(() => '?').join(', ')})` : ''
+  const onlyWords = words.map(() => " AND lower(coalesce(f.text, '') || ' ' || coalesce(f.quote, '') || ' ' || coalesce(p.name, '') || ' ' || coalesce(i.handle, '') || ' ' || coalesce(i.displayName, '')) LIKE ?").join('')
+  const rows = handle.prepare(`SELECT f.factId AS factId, f.platform AS platform, f.slot AS slot, f.text AS text, f.quote AS quote, f.sourceMessageKeys AS sourceMessageKeys, f.validFrom AS validFrom, p.name AS personName, i.handle AS handle, i.displayName AS displayName, r.ring AS ring, a.avatarHash AS avatarHash FROM personFacts f LEFT JOIN persons p ON p.personId = f.personId LEFT JOIN identities i ON i.platform = f.platform AND i.userId = f.userId LEFT JOIN networkRings r ON r.platform = f.platform AND r.userId = f.userId LEFT JOIN identityProfiles a ON a.platform = f.platform AND a.userId = f.userId WHERE f.closedAt IS NULL${onlySlots}${onlyWords} ORDER BY f.validFrom DESC LIMIT ?`).all(...(slots?.length ? slots : []), ...words.map((word) => `%${word.replace(/[%_]/g, '')}%`), most) as FactLine[]
   return rows.map((row) => {
-    const spot = spotOf(handle, firstKey(row.sourceMessageKeys))
-    const app = appOf(row.platform)
-    const person = row.personName || row.displayName || row.handle?.replace(/^@/, '') || (spot?.kind === 'dm' ? spot.name : null) || null
-    const titled = person ? FACT_TITLES[row.slot] : undefined
-    const roomName = spot ? roomNameOf(handle, spot.kind, spot.name, spot) : null
-    const title = person && titled ? `${titled(person)}${roomName ? ` in ${roomName}` : ''}` : row.text
-    return { id: `fact:${row.factId}`, kind: 'fact' as const, title: cut(title, MEMORY_MAP_LIMITS.title), preview: cut(namedIn(handle, spot, row.quote || row.text), MEMORY_MAP_LIMITS.preview), body: cut(row.quote ? `${row.text} They said: "${row.quote}"` : row.text, MEMORY_MAP_LIMITS.body), at: row.validFrom || null, topic: FACT_TOPICS[row.slot] ?? 'Facts', app, person, ring: row.ring, source: placeOf(person, roomName, app), mine: OWNER_SLOTS.has(row.slot), lines: linesAround(handle, spot?.chatId ?? null, spot?.sentAtMs ?? null, spot), avatar: row.avatarHash }
+    const key = `${row.factId}:${withLines ? 1 : 0}:${row.validFrom ?? ''}`
+    const known = builtFacts.get(key)
+    if (known) return known
+    const built = factItem(handle, row, withLines)
+    if (builtFacts.size >= MEMORY_MAP_LIMITS.builtFacts) builtFacts.delete(builtFacts.keys().next().value as string)
+    builtFacts.set(key, built)
+    return built
   })
+}
+
+const builtFacts = new Map<string, MemoryMapItem>()
+
+function factItem(handle: Database, row: FactLine, withLines: boolean): MemoryMapItem {
+  const spot = spotOf(handle, firstKey(row.sourceMessageKeys))
+  const app = appOf(row.platform)
+  const person = row.personName || row.displayName || row.handle?.replace(/^@/, '') || (spot?.kind === 'dm' ? spot.name : null) || null
+  const titled = person ? FACT_TITLES[row.slot] : undefined
+  const roomName = spot ? roomNameOf(handle, spot.kind, spot.name, spot) : null
+  const title = person && titled ? `${titled(person)}${roomName ? ` in ${roomName}` : ''}` : row.text
+  return { id: `fact:${row.factId}`, kind: 'fact' as const, title: cut(title, MEMORY_MAP_LIMITS.title), preview: cut(namedIn(handle, spot, row.quote || row.text), MEMORY_MAP_LIMITS.preview), body: cut(row.quote ? `${row.text} They said: "${row.quote}"` : row.text, MEMORY_MAP_LIMITS.body), at: row.validFrom || null, topic: FACT_TOPICS[row.slot] ?? 'Facts', app, person, ring: row.ring, source: placeOf(person, roomName, app), mine: OWNER_SLOTS.has(row.slot), lines: withLines ? linesAround(handle, spot?.chatId ?? null, spot?.sentAtMs ?? null, spot) : [], avatar: row.avatarHash }
 }
 
 export function mediaItems(handle: Database, most: number): MemoryMapItem[] {
@@ -240,6 +280,23 @@ export function mediaItems(handle: Database, most: number): MemoryMapItem[] {
     const at = row.createdAt || row.describedAt
     return { id: `media:${row.id}`, kind: 'media' as const, title: cut(`${word} ${where}`, MEMORY_MAP_LIMITS.title), preview: cut(said(row.description), MEMORY_MAP_LIMITS.preview), body: cut(said(row.description), MEMORY_MAP_LIMITS.body), at, topic: MEDIA_TOPICS[row.kind] ?? 'Files', app, person, ring: null, source: placeOf(person, roomName, app), mine: false, lines: linesAround(handle, row.chatId, at ? Date.parse(at) : null, room), avatar: null }
   })
+}
+
+export function findItems(handle: Database, words: string, most: number): MemoryMapItem[] {
+  const wanted = nameKey(words).split(/\s+/).filter(Boolean)
+  if (!wanted.length) return []
+  const hated = hatedNow(handle)
+  const all = [...factItems(handle, most, null, false, wanted), ...noteItems(handle), ...mediaItems(handle, most)]
+  return all.filter((item) => {
+    if (item.person && hated.has(nameKey(item.person))) return false
+    const text = `${item.title} ${item.preview} ${item.body} ${item.person ?? ''} ${item.source}`.toLowerCase()
+    return wanted.every((word) => text.includes(word))
+  })
+}
+
+export function promiseItems(handle: Database, most: number): MemoryMapItem[] {
+  const hated = hatedNow(handle)
+  return factItems(handle, most, Object.keys(FACT_TITLES), false).filter((item) => !item.person || !hated.has(nameKey(item.person)))
 }
 
 function hatedNow(handle: Database): Set<string> {

@@ -438,43 +438,50 @@ export function placeLabel(m: Pick<InboxMessage, 'platform' | 'account' | 'conve
   }
 }
 
-function discordContext(messages: readonly InboxMessage[]): string {
-  const lines = messages.map((m) => `  ${m.with}${placeLabel(m)} on discord ${m.account} (${m.box === 'dm' ? 'DM or group' : m.box === 'mention' ? 'mentioned you in a server channel' : m.box === 'talk' ? 'in a server channel conversation with you' : 'replied to you in a server channel'}) at ${localTime(m.at)}: "${m.text.replace(/\s+/g, ' ').slice(0, 240)}" (channel ${m.conversationId})`)
-  const { account } = messages[0]
+interface WaitingChat {
+  first: InboxMessage
+  last: InboxMessage
+  count: number
+}
+
+function waitingChats(messages: readonly InboxMessage[]): WaitingChat[] {
+  const chats = new Map<string, WaitingChat>()
+  for (const m of messages) {
+    const key = `${m.platform}|${m.account}|${m.conversationId}`
+    const known = chats.get(key)
+    chats.set(key, known ? { first: known.first, last: Date.parse(m.at) >= Date.parse(known.last.at) ? m : known.last, count: known.count + 1 } : { first: m, last: m, count: 1 })
+  }
+  return [...chats.values()]
+}
+
+export function cardsCall(messages: readonly InboxMessage[]): string {
+  const from = waitingChats(messages).map(({ first }) => ({ kind: 'waiting', chat: first.conversationId, platform: first.platform, account: first.account }))
+  return `\`showCards\` ${JSON.stringify({ from })}`
+}
+
+function compactContext(head: string, messages: readonly InboxMessage[], where: (m: InboxMessage) => string, reply: string): string {
   return [
-    `>>> NEW DISCORD MESSAGE${messages.length === 1 ? '' : 'S'} (${messages.length}): pushed by Discord's gateway the moment it landed. Tell the owner now, with what they said and what the conversation is about. Then, for each one:`,
-    `  1. Read the chat around it: \`discordRead\` { account: "${account}", channel: "<channel>", limit: 20 }.`,
-    '  2. Before writing a word, pull how the owner really writes in that chat: `voice` { to: "<who>", with: "<channel>", context: "<what they said>" } (no text): his latest messages there and his real replies to things like it. Draft from those, in his words and his length, using only facts the owner has said, answering what they actually asked. Never from the twitter guide alone.',
-    '  3. Gate it against the same chat: `voice` { to, with, context, text: "<draft>" }. Rewrite until it passes.',
-    `  4. ${sendRule('discord')} (\`discordSendLive\` { account: "${account}", channel: "<channel>", text: "<draft>", approvedBy: "the owner", confirmLive: true }).`,
-    ...lines,
+    `>>> ${head}${messages.length === 1 ? '' : 'S'} (${messages.length}). Show them to the owner as cards, not retold as text: ${cardsCall(messages)}`,
+    ...waitingChats(messages).map(({ last, count }) => `  ${where(last)} at ${localTime(last.at)} (chat ${last.conversationId}), ${count} ${count === 1 ? 'message' : 'messages'}`),
+    `  To reply when the owner asks: ${reply}`,
   ].join('\n')
+}
+
+const GATE = 'draft from `voice` { to, with, context } (no text) in his words and length, using only facts the owner has said, and gate the draft with `voice` { to, with, context, text } until it passes'
+
+function discordContext(messages: readonly InboxMessage[]): string {
+  const { account } = messages[0]
+  return compactContext('NEW DISCORD MESSAGE', messages, (m) => `${m.with}${placeLabel(m)} on discord ${m.account} (${m.box === 'dm' ? 'DM or group' : m.box === 'mention' ? 'mentioned you in a server channel' : m.box === 'talk' ? 'in a server channel conversation with you' : 'replied to you in a server channel'})`, `read the chat first (\`discordRead\` { account: "${account}", channel: "<channel>", limit: 20 }), ${GATE}. ${sendRule('discord')} (\`discordSendLive\` { account: "${account}", channel: "<channel>", text: "<draft>", approvedBy: "the owner", confirmLive: true }).`)
 }
 
 function slackContext(messages: readonly InboxMessage[]): string {
-  const lines = messages.map((m) => `  ${m.with} on slack ${m.account}${m.workspace ? ` in ${m.workspace}` : ''} (${m.box === 'dm' ? 'DM' : m.box === 'group' ? 'group DM' : 'mentioned you in a channel'}) at ${localTime(m.at)}: "${m.text.replace(/\s+/g, ' ').slice(0, 240)}" (chat ${m.conversationId})`)
   const { account } = messages[0]
-  return [
-    `>>> NEW SLACK MESSAGE${messages.length === 1 ? '' : 'S'} (${messages.length}): pushed by the workspace's websocket the moment it landed. Tell the owner now, with what they said and what the conversation is about. Then, for each one:`,
-    `  1. Read the chat around it: \`slackRead\` { account: "${account}", workspace: "<workspace>", chat: "<chat>", limit: 20 }.`,
-    '  2. Before writing a word, pull how the owner really writes to them: `voice` { to: "<who>", with: "<chat>", context: "<what they said>" } (no text): his messages to them first, then his whole history. Draft from those, in his words and his length, using only facts the owner has said, answering what they actually asked.',
-    '  3. Gate it against the same chat: `voice` { to, with, context, text: "<draft>" }. Rewrite until it passes.',
-    `  4. ${sendRule('slack')} (\`slackSendLive\` { account: "${account}", workspace: "<workspace>", chat: "<chat>", text: "<draft>", approvedBy: "the owner", confirmLive: true }).`,
-    ...lines,
-  ].join('\n')
+  return compactContext('NEW SLACK MESSAGE', messages, (m) => `${m.with} on slack ${m.account}${m.workspace ? ` in ${m.workspace}` : ''} (${m.box === 'dm' ? 'DM' : m.box === 'group' ? 'group DM' : 'mentioned you in a channel'})`, `read the chat first (\`slackRead\` { account: "${account}", workspace: "<workspace>", chat: "<chat>", limit: 20 }), ${GATE}. ${sendRule('slack')} (\`slackSendLive\` { account: "${account}", workspace: "<workspace>", chat: "<chat>", text: "<draft>", approvedBy: "the owner", confirmLive: true }).`)
 }
 
 function instagramContext(messages: readonly InboxMessage[]): string {
-  const lines = messages.map((m) => `  @${m.with} on instagram ${m.account} at ${localTime(m.at)}: "${m.text.replace(/\s+/g, ' ').slice(0, 240)}" (thread ${m.conversationId})`)
   const { account } = messages[0]
-  return [
-    `>>> NEW INSTAGRAM MESSAGE${messages.length === 1 ? '' : 'S'} (${messages.length}): pushed by Instagram's realtime connection the moment it landed. Tell the owner now, with what they said and what the conversation is about. Then, for each one (never through the browser):`,
-    `  1. Read the thread around it: \`instagramDms\` { account: "${account}", with: "<handle or thread>", limit: 20 }.`,
-    '  2. Before writing a word, pull how the owner really writes to them: `voice` { to: "<handle>", with: "<who>", context: "<what they said>" } (no text). Draft from those, in his words and his length, using only facts the owner has said, answering what they actually asked.',
-    '  3. Gate it: `voice` { to, with, context, text: "<draft>" }. Rewrite until it passes.',
-    `  4. ${sendRule('instagram')} (\`instagramSendLive\` { account: "${account}", with: "<handle or thread>", text: "<draft>", approvedBy: "the owner", confirmLive: true }; a meme or picture goes as photo: "<file>").`,
-    ...lines,
-  ].join('\n')
+  return compactContext('NEW INSTAGRAM MESSAGE', messages, (m) => `@${m.with} on instagram ${m.account}`, `read the thread first, never through the browser (\`instagramDms\` { account: "${account}", with: "<handle or thread>", limit: 20 }), ${GATE}. ${sendRule('instagram')} (\`instagramSendLive\` { account: "${account}", with: "<handle or thread>", text: "<draft>", approvedBy: "the owner", confirmLive: true }).`)
 }
 
 export function inboxContext(messages: readonly InboxMessage[]): string | null {
@@ -488,16 +495,8 @@ export function inboxContext(messages: readonly InboxMessage[]): string | null {
 }
 
 function twitterContext(messages: readonly InboxMessage[]): string {
-  const lines = messages.map((m) => `  @${m.with} on ${m.platform} ${m.account}${m.box === 'xchat' ? ' (X Chat)' : ''} at ${localTime(m.at)}: "${(m.text || '(no text)').replace(/\s+/g, ' ').slice(0, 240)}" (conversation ${m.conversationId})`)
-  const { platform, account } = messages[0]
-  return [
-    `>>> NEW MESSAGE${messages.length === 1 ? '' : 'S'} (${messages.length}): someone wrote to an account, pushed by X the moment it landed. Tell the owner now, with what they said and what the conversation is about. Then, for each person:`,
-    `  1. Read their full context right now, the old DM thread and X Chat merged (one conversation, whichever id a message names) and what they did on the account's posts (likes, retweets, replies, quotes), all in one call (rule 109): \`twitterDms\` { account: "${account}", with: "<handle>" }.`,
-    '  2. Before writing a word, pull how the owner really writes to them: `voice` { to: "<handle>", with: "<handle>", context: "<what they said>" } (no text): his messages to them first, then his whole history (every platform). Draft from those, in his words and his length, using only facts the owner has said, answering what they actually asked. Never from the twitter guide alone.',
-    `  3. Gate it against the same person: \`voice\` { to, with, context, text: "<draft>" }. Rewrite until it passes.`,
-    `  4. ${sendRule('twitter')} One reply goes out with \`twitterDmLive\` { account: "${account}", userId: "<id>", text: "<draft>", approvedBy: "the owner", confirmLive: true }; more than one goes into the account's one running queue (\`twitterQueueAdd\`, rule 107). Every step is the log MCP tool, never a hand-run command (rule 106).`,
-    ...lines,
-  ].join('\n')
+  const { account } = messages[0]
+  return compactContext('NEW MESSAGE', messages, (m) => `@${m.with} on ${m.platform} ${m.account}${m.box === 'xchat' ? ' (X Chat)' : ''}`, `read their whole context first, old DMs and X Chat merged with what they did on the account's posts (\`twitterDms\` { account: "${account}", with: "<handle>" }, rule 109), ${GATE}. ${sendRule('twitter')} One reply goes out with \`twitterDmLive\` { account: "${account}", userId: "<id>", text: "<draft>", approvedBy: "the owner", confirmLive: true }; more than one goes through the account's one running queue (\`twitterQueueAdd\`, rule 107).`)
 }
 
 export function twitterAccounts(root: string = twitterStateRoot()): string[] {

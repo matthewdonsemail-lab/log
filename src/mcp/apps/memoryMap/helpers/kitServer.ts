@@ -1,5 +1,7 @@
 import { existsSync } from "node:fs";
 import { join, normalize, sep } from "node:path";
+import { getState } from "../../../../storage/state/index.ts";
+import { KIT_CARDS_PATH } from "../../kitCards/types.ts";
 import { MEMORY_MAP_KIT_AVATAR_PATH, MEMORY_MAP_KIT_DATA_PATH, MEMORY_MAP_KIT_ENV, MEMORY_MAP_KIT_FRAME, MEMORY_MAP_KIT_PATH, MEMORY_MAP_KIT_THREAD_PATH, MEMORY_MAP_KIT_THREAD_VIEW, MEMORY_MAP_PORT, MEMORY_MAP_PORT_ENV } from "../types.ts";
 
 export function kitDist(env: Record<string, string | undefined> = process.env): string | null {
@@ -18,8 +20,8 @@ export function kitOrigin(env: Record<string, string | undefined> = process.env)
   return `http://127.0.0.1:${kitPort(env)}`;
 }
 
-export function kitMapUrl(origin: string, rev: string): string {
-  return `${origin}/?window=meeting-reminder&frame=${encodeURIComponent(MEMORY_MAP_KIT_FRAME)}&extra=${encodeURIComponent(JSON.stringify({ path: MEMORY_MAP_KIT_PATH }))}&data=log&rev=${encodeURIComponent(rev)}`;
+export function kitMapUrl(origin: string, rev: string, find: string | null = null): string {
+  return `${origin}/?window=meeting-reminder&frame=${encodeURIComponent(MEMORY_MAP_KIT_FRAME)}&extra=${encodeURIComponent(JSON.stringify({ path: MEMORY_MAP_KIT_PATH }))}&data=log&rev=${encodeURIComponent(rev)}${find ? `&find=${encodeURIComponent(find)}` : ""}`;
 }
 
 export function kitFilePath(dist: string, pathname: string): string | null {
@@ -35,6 +37,7 @@ export interface KitFeed {
   read: () => unknown;
   thread: (ask: { person: string; platform: string | null }) => unknown;
   avatar: (hash: string) => Uint8Array | null;
+  cards: (rev: string) => unknown;
 }
 
 const PICTURE_TYPES: readonly [string, readonly number[]][] = [["image/png", [0x89, 0x50, 0x4e, 0x47]], ["image/jpeg", [0xff, 0xd8, 0xff]], ["image/gif", [0x47, 0x49, 0x46]], ["image/webp", [0x52, 0x49, 0x46, 0x46]]];
@@ -43,17 +46,28 @@ export function pictureTypeOf(bytes: Uint8Array): string | null {
   return PICTURE_TYPES.find(([, magic]) => magic.every((byte, index) => bytes[index] === byte))?.[0] ?? null;
 }
 
-function avatarAnswer(feed: KitFeed, hash: string): Response {
-  const bytes = /^[0-9a-f]{16,128}$/.test(hash) ? feed.avatar(hash) : null;
+function avatarAnswer(feed: Partial<KitFeed>, hash: string): Response {
+  const bytes = /^[0-9a-f]{16,128}$/.test(hash) ? (feed.avatar?.(hash) ?? null) : null;
   const type = bytes ? pictureTypeOf(bytes) : null;
   return bytes && type ? new Response(bytes, { headers: { "content-type": type, "cache-control": "private, max-age=86400" } }) : new Response("notFound", { status: 404 });
 }
 
-let serving: { dist: string; feed: KitFeed } | null = null;
+let serving: { dist: string; feed: Partial<KitFeed> } | null = null;
 let started = false;
 
-export function serveKit(dist: string, feed: KitFeed, env: Record<string, string | undefined> = process.env): string {
-  serving = { dist, feed };
+const CARDS_REV = /^[0-9a-f]{24}$/;
+
+export function storedCards(rev: string): unknown {
+  if (!CARDS_REV.test(rev)) return null;
+  try {
+    return getState("kitCards", rev)?.body ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function serveKit(dist: string, feed: Partial<KitFeed>, env: Record<string, string | undefined> = process.env): string {
+  serving = { dist, feed: { ...(serving?.dist === dist ? serving.feed : {}), ...feed } };
   if (started) return kitOrigin(env);
   try {
     Bun.serve({
@@ -62,9 +76,14 @@ export function serveKit(dist: string, feed: KitFeed, env: Record<string, string
       async fetch(request) {
         const url = new URL(request.url);
         if (!serving) return new Response("notServing", { status: 503 });
-        if (url.pathname === MEMORY_MAP_KIT_DATA_PATH) return Response.json(serving.feed.read(), { headers: { "cache-control": "no-store" } });
+        if (url.pathname === MEMORY_MAP_KIT_DATA_PATH) return serving.feed.read ? Response.json(serving.feed.read(), { headers: { "cache-control": "no-store" } }) : new Response("notFound", { status: 404 });
+        if (url.pathname === KIT_CARDS_PATH) {
+          const rev = url.searchParams.get("rev") ?? "";
+          const cards = serving.feed.cards?.(rev) ?? storedCards(rev);
+          return cards ? Response.json(cards, { headers: { "cache-control": "no-store" } }) : new Response("notFound", { status: 404 });
+        }
         if (url.pathname === MEMORY_MAP_KIT_THREAD_PATH) {
-          const thread = serving.feed.thread({ person: url.searchParams.get("person") ?? "", platform: url.searchParams.get("platform") });
+          const thread = serving.feed.thread?.({ person: url.searchParams.get("person") ?? "", platform: url.searchParams.get("platform") });
           return thread ? Response.json(thread, { headers: { "cache-control": "no-store" } }) : new Response("notFound", { status: 404 });
         }
         if (url.pathname.startsWith(MEMORY_MAP_KIT_AVATAR_PATH)) return avatarAnswer(serving.feed, url.pathname.slice(MEMORY_MAP_KIT_AVATAR_PATH.length));
@@ -77,4 +96,19 @@ export function serveKit(dist: string, feed: KitFeed, env: Record<string, string
   } catch {}
   started = true;
   return kitOrigin(env);
+}
+
+const AVATAR_LINK = new RegExp(`"${MEMORY_MAP_KIT_AVATAR_PATH.replace(/\//g, "\\/")}([0-9a-f]{16,128})"`, "g");
+
+export function withPicturesInline<T>(data: T, avatar: (hash: string) => Uint8Array | null): T {
+  const pictures = new Map<string, string>();
+  const json = JSON.stringify(data).replace(AVATAR_LINK, (_whole, hash: string) => {
+    if (!pictures.has(hash)) {
+      const bytes = avatar(hash);
+      const type = bytes ? pictureTypeOf(bytes) : null;
+      pictures.set(hash, bytes && type ? `data:${type};base64,${Buffer.from(bytes).toString("base64")}` : "");
+    }
+    return JSON.stringify(pictures.get(hash));
+  });
+  return JSON.parse(json) as T;
 }
