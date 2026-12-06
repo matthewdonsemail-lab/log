@@ -19,8 +19,8 @@ export function kitOrigin(env: Record<string, string | undefined> = process.env)
   return `http://127.0.0.1:${kitPort(env)}`;
 }
 
-export function kitMapUrl(origin: string, rev: string): string {
-  return `${origin}/?window=meeting-reminder&frame=${encodeURIComponent(MEMORY_MAP_KIT_FRAME)}&extra=${encodeURIComponent(JSON.stringify({ path: MEMORY_MAP_KIT_PATH }))}&data=log&rev=${encodeURIComponent(rev)}`;
+export function kitMapUrl(origin: string, rev: string, find: string | null = null): string {
+  return `${origin}/?window=meeting-reminder&frame=${encodeURIComponent(MEMORY_MAP_KIT_FRAME)}&extra=${encodeURIComponent(JSON.stringify({ path: MEMORY_MAP_KIT_PATH }))}&data=log&rev=${encodeURIComponent(rev)}${find ? `&find=${encodeURIComponent(find)}` : ""}`;
 }
 
 export function kitFilePath(dist: string, pathname: string): string | null {

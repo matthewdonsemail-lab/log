@@ -40,6 +40,7 @@ const SAMPLES: Record<string, { args: Record<string, unknown>; ok: boolean }[]> 
   [KIT_CARDS_TOOL]: [
     { args: { cards: [{ family: "ask", head: { title: "Which one?" }, parts: [{ kind: "text", markdown: "Pick one." }], buttons: [{ label: "The first" }] }] }, ok: true },
     { args: { cards: [{ item: { face: "conversation", person: "Sam", turns: [{ text: "hello" }] } }] }, ok: true },
+    { args: { cards: [{ parts: [{ kind: "facts", facts: [{ label: "Dinner", value: "8:00 PM", was: "7:30" }] }] }] }, ok: true },
     { args: { cards: [{ head: {} }] }, ok: false },
     { args: {}, ok: false },
   ],

@@ -7,8 +7,8 @@ import type { MemoryMapDeps } from "../memoryMap/client.ts";
 import { KIT_LOOKS } from "../memoryMap/helpers/index.ts";
 import { MEMORY_MAP_KIT_ENV } from "../memoryMap/types.ts";
 import { REPORT_VIEW_META_KEY } from "../report/types.ts";
-import { KIT_BUTTON_TONES, KIT_CARD_FAMILIES, KIT_CARD_STATES, KIT_CARDS_INPUT_SCHEMA, KIT_CARDS_LIMITS, KIT_CARDS_OUTPUT_SCHEMA, KIT_CARDS_TOOL, KIT_CARDS_VIEW, KIT_DOCUMENT_LOOKS, KIT_EVENT_STATUSES, KIT_GLYPHS, KIT_ITEM_FACES, KIT_PART_KINDS } from "./types.ts";
-import type { KitButton, KitCard, KitCardsDropped, KitCardsPayload, KitHead, KitItem, KitLead, KitPart, KitRow, KitTurn } from "./types.ts";
+import { KIT_BUTTON_TONES, KIT_CARD_FAMILIES, KIT_ATTENDEE_ANSWERS, KIT_CARD_STATES, KIT_CARDS_INPUT_SCHEMA, KIT_CARDS_LIMITS, KIT_CARDS_OUTPUT_SCHEMA, KIT_CARDS_TOOL, KIT_CARDS_VIEW, KIT_DOCUMENT_LOOKS, KIT_EVENT_STATUSES, KIT_GLYPHS, KIT_ITEM_FACES, KIT_PART_KINDS } from "./types.ts";
+import type { KitAttendee, KitButton, KitCard, KitCardsDropped, KitCardsPayload, KitHead, KitItem, KitLead, KitPart, KitRow, KitTurn } from "./types.ts";
 
 type ObjectSchema = { type: "object"; [key: string]: unknown };
 type Loose = Record<string, unknown>;
@@ -30,7 +30,8 @@ export function kitCardsTool(): KitCardsToolDefinition {
     description: [
       "Draw cards in the chat, each built the same way: a head (who or what it is about, a title, and whether it is working, done or failed), a body of parts, and buttons.",
       "Use it for anything the owner has to read and answer: a drafted message to approve (family draft, with a draft part and Send and Discard buttons), a question with answers (family ask), something you propose (family action), a job that is running (family task, with progress), or a note or a link.",
-      "To show one thing from an app the way that kind of thing looks, give the card an item instead of head and parts: a conversation with one person (their picture, the app's badge and the last two turns as overlapping sheets), a group thread, an email, an event, a task, a document, a page, a picture or a notice. A list of people is a rows part with person leads; a table is a sheet part.",
+      "To show one thing from an app the way that kind of thing looks, give the card an item instead of head and parts: a conversation with one person (their picture, the app's badge and the last two turns as overlapping sheets), a group thread, an email, an event, a task, a document, a page, a picture or a notice. A list of people is a rows part with person leads; a table is a sheet part. Give an item opened: true for its opened card (every turn, facts in wells, who is invited and how each answered).",
+      "Figures and progress have their own parts: facts (a label, a value and the old value struck through), chart (a line with its figure), table, days (a strip of days), steps (10 min left, 3 of 4), player, files, quote and people (a strip of faces). A card with parts and no head is a one-line card.",
       "A person lead takes a name and platform; log adds their picture and the platform's badge. A button's ask is what pressing it says to you, as the owner's next message; a draft the owner edited comes with it. Nothing is sent to anyone from a card.",
       `It is drawn by the card kit on this computer (${MEMORY_MAP_KIT_ENV} names its folder); without it, and on hosts that can't draw, the cards come back as text.`,
       'Example: {"cards":[{"family":"draft","head":{"title":"Reply to Sam","subtitle":["Discord"],"lead":{"kind":"person","name":"Sam","platform":"discord"}},"parts":[{"kind":"draft","to":"Sam","text":"sounds good, thursday works"}],"buttons":[{"label":"Send","tone":"primary","ask":"Send the reply to Sam on Discord"},{"label":"Discard","ask":"Drop the reply to Sam"}]}]}',
@@ -85,7 +86,8 @@ function rowOf(value: unknown): KitRow | null {
   const url = linkOf(given.url);
   const ask = words(given.ask, KIT_CARDS_LIMITS.ask);
   const lead = leadOf(given.lead);
-  return { title, ...(detail ? { detail } : {}), ...(url ? { url } : {}), ...(ask ? { ask } : {}), ...(lead ? { lead } : {}) };
+  const end = words(given.end, KIT_CARDS_LIMITS.line);
+  return { title, ...(detail ? { detail } : {}), ...(url ? { url } : {}), ...(ask ? { ask } : {}), ...(end ? { end } : {}), ...(lead ? { lead } : {}) };
 }
 
 export function partOf(value: unknown): KitPart | string {
@@ -133,6 +135,87 @@ export function partOf(value: unknown): KitPart | string {
       .filter((source): source is { title: string; url?: string } => source !== null);
     return sources.length ? { kind, sources } : "sources needs at least one source with a title";
   }
+  if (kind === "facts") {
+    const facts = listed(given.facts, KIT_CARDS_LIMITS.facts)
+      .map((each) => {
+        const fact = loose(each);
+        const label = fact ? words(fact.label, KIT_CARDS_LIMITS.line) : "";
+        const value = fact ? words(fact.value, KIT_CARDS_LIMITS.line) : "";
+        const was = fact ? words(fact.was, KIT_CARDS_LIMITS.line) : "";
+        return label && value ? { label, value, ...(was ? { was } : {}) } : null;
+      })
+      .filter((fact): fact is { label: string; value: string; was?: string } => fact !== null);
+    return facts.length ? { kind, facts } : "facts needs at least one fact with a label and a value";
+  }
+  if (kind === "quote") {
+    const text = words(given.text, KIT_CARDS_LIMITS.text);
+    const name = words(given.name, KIT_CARDS_LIMITS.line);
+    const platform = words(given.platform, KIT_CARDS_LIMITS.line).toLowerCase();
+    return text ? { kind, text, ...(name ? { name } : {}), ...(platform ? { platform } : {}) } : "quote needs text";
+  }
+  if (kind === "people") {
+    const people = listed(given.people, KIT_CARDS_LIMITS.people)
+      .map((each) => {
+        const person = loose(each);
+        const name = person ? words(person.name, KIT_CARDS_LIMITS.line) : typeof each === "string" ? words(each, KIT_CARDS_LIMITS.line) : "";
+        const platform = person ? words(person.platform, KIT_CARDS_LIMITS.line).toLowerCase() : "";
+        return name ? { name, ...(platform ? { platform } : {}) } : null;
+      })
+      .filter((person): person is { name: string; platform?: string } => person !== null);
+    const heading = words(given.heading, KIT_CARDS_LIMITS.line);
+    return people.length ? { kind, people, ...(heading ? { heading } : {}) } : "people needs at least one person with a name";
+  }
+  if (kind === "days") {
+    const days = listed(given.days, KIT_CARDS_LIMITS.days)
+      .map((each) => {
+        const given1 = loose(each);
+        const label = given1 ? words(given1.label, KIT_CARDS_LIMITS.line) : "";
+        const day = given1 ? words(typeof given1.day === "number" ? String(given1.day) : given1.day, KIT_CARDS_LIMITS.line) : "";
+        const note = given1 ? words(given1.note, KIT_CARDS_LIMITS.line) : "";
+        return label && day ? { label, day, ...(note ? { note } : {}), ...(given1?.on === true ? { on: true } : {}) } : null;
+      })
+      .filter((day): day is { label: string; day: string; note?: string; on?: boolean } => day !== null);
+    return days.length ? { kind, days } : "days needs at least one day with a label and a day";
+  }
+  if (kind === "chart") {
+    const points = listed(given.points, KIT_CARDS_LIMITS.points).filter((point): point is number => typeof point === "number" && Number.isFinite(point));
+    const value = words(given.value, KIT_CARDS_LIMITS.line);
+    const label = words(given.label, KIT_CARDS_LIMITS.line);
+    const change = words(given.change, KIT_CARDS_LIMITS.line);
+    return points.length >= 2 ? { kind, points, ...(value ? { value } : {}), ...(label ? { label } : {}), ...(change ? { change } : {}) } : "chart needs at least two points";
+  }
+  if (kind === "steps") {
+    const label = words(given.label, KIT_CARDS_LIMITS.line);
+    const of = countOf(given.of);
+    const done = countOf(given.done);
+    const detail = words(given.detail, KIT_CARDS_LIMITS.line);
+    return label && of !== null && of >= 1 && of <= 12 && done !== null ? { kind, label, done: Math.min(done, of), of, ...(detail ? { detail } : {}) } : "steps needs label, done and of (1 to 12)";
+  }
+  if (kind === "player") {
+    const title = words(given.title, KIT_CARDS_LIMITS.line);
+    const detail = words(given.detail, KIT_CARDS_LIMITS.line);
+    const picture = pictureOf(given.picture);
+    return title ? { kind, title, ...(detail ? { detail } : {}), ...(picture ? { picture } : {}), ...(given.playing === true ? { playing: true } : {}) } : "player needs title";
+  }
+  if (kind === "files") {
+    const files = listed(given.files, KIT_CARDS_LIMITS.files)
+      .map((each) => {
+        const file = loose(each);
+        const name = file ? words(file.name, KIT_CARDS_LIMITS.line) : "";
+        const type = file ? words(file.type, 8).toUpperCase() : "";
+        const detail = file ? words(file.detail, KIT_CARDS_LIMITS.line) : "";
+        const url = file ? linkOf(file.url) : "";
+        return name ? { name, ...(type ? { type } : {}), ...(detail ? { detail } : {}), ...(url ? { url } : {}) } : null;
+      })
+      .filter((file): file is { name: string; type?: string; detail?: string; url?: string } => file !== null);
+    return files.length ? { kind, files } : "files needs at least one file with a name";
+  }
+  if (kind === "table") {
+    const read = listed(given.cells, KIT_CARDS_LIMITS.tableRows).map((row) => listed(row, KIT_CARDS_LIMITS.tableColumns).map((cell) => (typeof cell === "number" ? String(cell) : words(cell, KIT_CARDS_LIMITS.cell))));
+    const wide = Math.max(0, ...read.map((row) => row.length));
+    const cells = read.filter((row) => row.some(Boolean)).map((row) => [...row, ...Array.from({ length: wide - row.length }, () => "")]);
+    return cells.length >= 2 && wide ? { kind, cells } : "table needs cells: the column names, then at least one row";
+  }
   if (kind === "sheet") {
     const read = listed(given.cells, KIT_CARDS_LIMITS.sheetRows).map((row) => listed(row, KIT_CARDS_LIMITS.sheetColumns).map((cell) => (typeof cell === "number" ? String(cell) : words(cell, KIT_CARDS_LIMITS.cell))));
     const wide = Math.max(0, ...read.map((row) => row.length));
@@ -144,11 +227,13 @@ export function partOf(value: unknown): KitPart | string {
   return pictures.length ? { kind: "pictures", pictures } : "pictures needs https or data image URLs";
 }
 
-const whenOf = (value: unknown): number | null => {
+function whenOf(value: unknown): number | null {
   const ms = typeof value === "number" ? value : typeof value === "string" && value.trim() ? Date.parse(value) : Number.NaN;
   return Number.isFinite(ms) ? ms : null;
-};
-const countOf = (value: unknown): number | null => (typeof value === "number" && Number.isFinite(value) && value >= 0 ? Math.floor(value) : null);
+}
+function countOf(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 ? Math.floor(value) : null;
+}
 
 function turnOf(value: unknown): KitTurn | null {
   const given = loose(value);
@@ -194,6 +279,14 @@ export function itemOf(value: unknown): KitItem | string {
   const src = pictureOf(given.src);
   const url = linkOf(given.url);
   const picture = pictureOf(given.picture);
+  const attendees = listed(given.attendees, KIT_CARDS_LIMITS.attendees)
+    .map((each) => {
+      const attendee = loose(each);
+      const name = attendee ? words(attendee.name, KIT_CARDS_LIMITS.line) : "";
+      return attendee && name ? { name, answer: oneOf(KIT_ATTENDEE_ANSWERS, attendee.answer) ?? "waiting", ...(attendee.organizer === true ? { organizer: true } : {}) } : null;
+    })
+    .filter((attendee): attendee is KitAttendee => attendee !== null);
+  const join = linkOf(given.join);
   const item: KitItem = {
     face,
     ...said("title", KIT_CARDS_LIMITS.title),
@@ -218,6 +311,9 @@ export function itemOf(value: unknown): KitItem | string {
     ...(url ? { url } : {}),
     ...(picture ? { picture } : {}),
     ...said("ask", KIT_CARDS_LIMITS.ask),
+    ...(given.opened === true ? { opened: true } : {}),
+    ...(attendees.length ? { attendees } : {}),
+    ...(join ? { join } : {}),
   };
   return ITEM_NEEDS[face](item) || item;
 }
@@ -256,14 +352,14 @@ export function cardsOf(input: unknown): { title: string; cards: KitCard[]; drop
     const readItem = card && card.item !== undefined ? itemOf(card.item) : null;
     if (typeof readItem === "string") dropped.push({ path: `${path}.item`, why: readItem });
     const item = readItem && typeof readItem !== "string" ? readItem : null;
-    const head = card ? (headOf(card.head) ?? (item ? { title: itemTitle(item), subtitle: [] } : null)) : null;
-    if (!card || !head) return void dropped.push({ path, why: "a card needs head.title or an item" });
     const parts: KitPart[] = [];
-    listed(card.parts, KIT_CARDS_LIMITS.parts).forEach((part, at) => {
+    listed(card?.parts, KIT_CARDS_LIMITS.parts).forEach((part, at) => {
       const read = partOf(part);
       if (typeof read === "string") dropped.push({ path: `${path}.parts[${at}]`, why: read });
       else parts.push(read);
     });
+    const head = card ? (headOf(card.head) ?? (item ? { title: itemTitle(item), subtitle: [] } : parts.length ? { title: "", subtitle: [] } : null)) : null;
+    if (!card || !head) return void dropped.push({ path, why: "a card needs head.title, an item or parts" });
     const buttons = listed(card.buttons, KIT_CARDS_LIMITS.buttons)
       .map((button, at) => buttonOf(button, at === 0))
       .filter((button): button is KitButton => button !== null);
@@ -277,7 +373,16 @@ function partText(part: KitPart): string {
   if (part.kind === "text") return part.markdown;
   if (part.kind === "note") return `✓ ${part.text}`;
   if (part.kind === "link") return part.label ? `${part.label}: ${part.url}` : part.url;
-  if (part.kind === "rows") return [...(part.heading ? [part.heading] : []), ...part.rows.map((row) => `- ${row.title}${row.detail ? ` (${row.detail})` : ""}${row.url ? ` ${row.url}` : ""}`)].join("\n");
+  if (part.kind === "rows") return [...(part.heading ? [part.heading] : []), ...part.rows.map((row) => `- ${row.title}${row.detail ? ` (${row.detail})` : ""}${row.end ? `: ${row.end}` : ""}${row.url ? ` ${row.url}` : ""}`)].join("\n");
+  if (part.kind === "facts") return part.facts.map((fact) => `${fact.label}: ${fact.value}${fact.was ? ` (was ${fact.was})` : ""}`).join("\n");
+  if (part.kind === "quote") return `> ${part.text}${part.name ? `\n> ${part.name}` : ""}`;
+  if (part.kind === "table") return part.cells.map((row) => `| ${row.join(" | ")} |`).join("\n");
+  if (part.kind === "people") return `${part.heading ? `${part.heading}: ` : ""}${part.people.map((person) => person.name).join(", ")}`;
+  if (part.kind === "days") return part.days.map((day) => `${day.on ? "[" : ""}${day.label} ${day.day}${day.on ? "]" : ""}${day.note ? ` ${day.note}` : ""}`).join("  ");
+  if (part.kind === "chart") return `${[part.label, part.value, part.change].filter(Boolean).join(" ")} (${part.points[0]} to ${part.points[part.points.length - 1]}, ${part.points.length} points)`.trim();
+  if (part.kind === "steps") return `${part.label} (${part.done} of ${part.of})${part.detail ? ` ${part.detail}` : ""}`;
+  if (part.kind === "player") return `${part.playing ? "Playing" : "Paused"}: ${part.title}${part.detail ? ` (${part.detail})` : ""}`;
+  if (part.kind === "files") return part.files.map((file) => `- ${file.name}${file.detail ? ` (${file.detail})` : ""}${file.url ? ` ${file.url}` : ""}`).join("\n");
   if (part.kind === "draft") return [`Draft${part.to ? ` to ${part.to}` : ""}${part.subject ? `, subject "${part.subject}"` : ""}:`, part.text].join("\n");
   if (part.kind === "answer") return "(the owner can type their own answer)";
   if (part.kind === "sources") return `From: ${part.sources.map((source) => (source.url ? `${source.title} ${source.url}` : source.title)).join("; ")}`;
@@ -293,7 +398,8 @@ export function itemText(item: KitItem): string {
   const head = `${itemTitle(item)} (${[item.face, from].filter(Boolean).join(", ")})`;
   const turns = (item.turns ?? []).map((turn) => `${turn.mine ? "You" : (turn.name ?? item.person?.name ?? "They")}: ${turn.text}`);
   const facts = [item.face === "email" && item.person ? `From ${item.person.name}` : "", item.place ?? "", item.status ?? "", item.done ? "Done" : "", item.url ?? ""].filter(Boolean).join(" · ");
-  return [head, facts, ...turns, turns.length ? "" : (item.words ?? "")].filter(Boolean).join("\n");
+  const invited = (item.attendees ?? []).map((attendee) => `- ${attendee.name}${attendee.organizer ? " (organizer)" : ""}: ${attendee.answer}`);
+  return [head, facts, ...invited, ...turns, turns.length ? "" : (item.words ?? "")].filter(Boolean).join("\n");
 }
 
 export function cardsText(title: string, cards: KitCard[]): string {
@@ -339,6 +445,14 @@ function dressedItem(item: KitItem, deps: KitCardsDeps): KitItem {
     ...item,
     ...(item.platform ? { icon: KIT_LOOKS.iconOf(item.platform) } : {}),
     ...(item.person ? { person: { ...item.person, ...(picture ? { picture } : {}) } } : {}),
+    ...(item.attendees
+      ? {
+          attendees: item.attendees.map((attendee) => {
+            const face = pictured(attendee.name);
+            return { ...attendee, ...(face ? { picture: face } : {}) };
+          }),
+        }
+      : {}),
     ...(item.turns
       ? {
           turns: item.turns.map((turn) => {
@@ -368,7 +482,20 @@ export function dressedCards(cards: KitCard[], deps: KitCardsDeps): KitCard[] {
                 return { ...rest, ...(rowLead ? { lead: rowLead } : {}) };
               }),
             }
-          : part,
+          : part.kind === "quote" && part.name
+            ? (() => {
+                const lead = dressed({ kind: "person", name: part.name, ...(part.platform ? { platform: part.platform } : {}) }, deps);
+                return lead && lead.kind === "person" ? { ...part, ...(lead.picture ? { picture: lead.picture } : {}), ...(lead.platform ? { platform: lead.platform } : {}), ...(lead.icon ? { icon: lead.icon } : {}) } : part;
+              })()
+            : part.kind === "people"
+              ? {
+                  ...part,
+                  people: part.people.map((person) => {
+                    const lead = dressed({ kind: "person", name: person.name, ...(person.platform ? { platform: person.platform } : {}) }, deps);
+                    return lead && lead.kind === "person" && lead.picture ? { ...person, picture: lead.picture } : person;
+                  }),
+                }
+              : part,
       ),
     };
   });
@@ -398,7 +525,7 @@ export function runKitCards(input: unknown, ui: boolean, deps: KitCardsDeps = KI
   const issues = read.dropped.map((each) => `${each.path}: ${each.why}`);
   if (!read.cards.length) {
     const error = Array.isArray((loose(input) ?? {}).cards) && issues.length ? "cardsInvalid" : "cardsEmpty";
-    return { content: [{ type: "text", text: `No card could be drawn (${error}). ${issues.join("; ") || "Pass cards: each needs head.title or an item."}` }], structuredContent: { drawn: false, error, issues }, isError: true };
+    return { content: [{ type: "text", text: `No card could be drawn (${error}). ${issues.join("; ") || "Pass cards: each needs head.title, an item or parts."}` }], structuredContent: { drawn: false, error, issues }, isError: true };
   }
   const text = cardsText(read.title, read.cards);
   const summary = { ...(read.title ? { title: read.title } : {}), cards: read.cards, dropped: read.dropped };

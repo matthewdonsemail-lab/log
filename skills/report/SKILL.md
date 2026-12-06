@@ -155,6 +155,20 @@ To show one thing from an app the way that kind of thing looks, give the card an
 
 A list of people is a `rows` part where every row has a `person` lead (name as the title, their role or handle as the detail). A table is a `sheet` part: `cells` row by row, the column names first.
 
+Add `"opened": true` to an item for its opened card: every turn of a chat, an event's when and where in wells with who is invited (`attendees`, each `going`, `declined`, `maybe` or `waiting`) and a Join button (`join`).
+
+Figures and progress have their own parts:
+
+- `facts`: wells with a label and a value; `was` shows the old value struck through (`{ "label": "Dinner", "value": "8:00 PM", "was": "7:30" }`)
+- `chart`: `points` as a line, with `value`, `change` and `label` above it
+- `table`: a small table in a well, `cells` with the column names first
+- `days`: a strip of days, the one that matters `on`
+- `steps`: where something stands (`label` "10 min left", `done` 3, `of` 4)
+- `player`: a track or playlist with play controls
+- `files`, `quote` (someone's words with their face) and `people` (a strip of faces)
+
+A row can end in a word (`end`: "Going", "-$240"). A card with parts and no head is a one-line card.
+
 A `person` lead takes a name and platform; log adds their picture and the platform's badge. Each button's `ask` is what pressing it says to you, as their next message. A draft they edited comes with it, so send the edited text. Nothing is sent to anyone from a card.
 
 ```json

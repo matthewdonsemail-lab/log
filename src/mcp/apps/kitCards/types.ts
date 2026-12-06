@@ -5,12 +5,13 @@ export const KIT_CARD_FAMILIES = ["draft", "ask", "action", "task", "event", "no
 export const KIT_CARD_STATES = ["working", "done", "failed"] as const;
 export const KIT_LEAD_KINDS = ["person", "app", "glyph", "picture", "hint"] as const;
 export const KIT_GLYPHS = ["user", "forward", "system", "error", "setup", "ai", "unknown"] as const;
-export const KIT_PART_KINDS = ["text", "note", "link", "rows", "draft", "answer", "sources", "pictures", "sheet", "divider"] as const;
+export const KIT_PART_KINDS = ["text", "note", "link", "rows", "draft", "answer", "sources", "pictures", "sheet", "divider", "facts", "quote", "table", "people", "days", "chart", "steps", "player", "files"] as const;
+export const KIT_ATTENDEE_ANSWERS = ["going", "declined", "maybe", "waiting"] as const;
 export const KIT_ITEM_FACES = ["conversation", "thread", "email", "event", "task", "document", "page", "picture", "notice"] as const;
 export const KIT_DOCUMENT_LOOKS = ["notion", "docs", "pdf", "markdown"] as const;
 export const KIT_EVENT_STATUSES = ["cancelled", "tentative"] as const;
 export const KIT_BUTTON_TONES = ["primary", "secondary"] as const;
-export const KIT_CARDS_LIMITS = { cards: 12, parts: 12, rows: 20, pictures: 8, buttons: 6, subtitle: 4, title: 160, line: 240, text: 6000, ask: 2000, url: 2000, kept: 24, turns: 40, sheetRows: 40, sheetColumns: 10, cell: 200 } as const;
+export const KIT_CARDS_LIMITS = { cards: 12, parts: 12, rows: 20, pictures: 8, buttons: 6, subtitle: 4, title: 160, line: 240, text: 6000, ask: 2000, url: 2000, kept: 24, turns: 40, sheetRows: 40, sheetColumns: 10, cell: 200, facts: 8, people: 12, days: 7, points: 120, tableRows: 12, tableColumns: 6, files: 8, attendees: 12 } as const;
 export const KIT_CARDS_REFUSALS = ["cardsEmpty", "cardsInvalid"] as const;
 
 export type KitCardFamily = (typeof KIT_CARD_FAMILIES)[number];
@@ -20,6 +21,7 @@ export type KitButtonTone = (typeof KIT_BUTTON_TONES)[number];
 export type KitItemFace = (typeof KIT_ITEM_FACES)[number];
 export type KitDocumentLook = (typeof KIT_DOCUMENT_LOOKS)[number];
 export type KitEventStatus = (typeof KIT_EVENT_STATUSES)[number];
+export type KitAttendeeAnswer = (typeof KIT_ATTENDEE_ANSWERS)[number];
 
 export type KitLead =
   | { kind: "person"; name: string; platform?: string; picture?: string; icon?: string }
@@ -33,7 +35,35 @@ export interface KitRow {
   detail?: string;
   url?: string;
   ask?: string;
+  end?: string;
   lead?: KitLead;
+}
+
+export interface KitFact {
+  label: string;
+  value: string;
+  was?: string;
+}
+
+export interface KitDay {
+  label: string;
+  day: string;
+  note?: string;
+  on?: boolean;
+}
+
+export interface KitFile {
+  name: string;
+  type?: string;
+  detail?: string;
+  url?: string;
+}
+
+export interface KitAttendee {
+  name: string;
+  answer: KitAttendeeAnswer;
+  organizer?: boolean;
+  picture?: string;
 }
 
 export type KitPart =
@@ -46,7 +76,16 @@ export type KitPart =
   | { kind: "sources"; sources: { title: string; url?: string }[] }
   | { kind: "pictures"; pictures: string[] }
   | { kind: "sheet"; name?: string; cells: string[][] }
-  | { kind: "divider" };
+  | { kind: "divider" }
+  | { kind: "facts"; facts: KitFact[] }
+  | { kind: "quote"; text: string; name?: string; platform?: string; picture?: string; icon?: string }
+  | { kind: "table"; cells: string[][] }
+  | { kind: "people"; heading?: string; people: { name: string; platform?: string; picture?: string }[] }
+  | { kind: "days"; days: KitDay[] }
+  | { kind: "chart"; points: number[]; value?: string; label?: string; change?: string }
+  | { kind: "steps"; label: string; done: number; of: number; detail?: string }
+  | { kind: "player"; title: string; detail?: string; picture?: string; playing?: boolean }
+  | { kind: "files"; files: KitFile[] };
 
 export interface KitPerson {
   name: string;
@@ -85,6 +124,9 @@ export interface KitItem {
   url?: string;
   picture?: string;
   ask?: string;
+  opened?: boolean;
+  attendees?: KitAttendee[];
+  join?: string;
 }
 
 export interface KitButton {
@@ -166,6 +208,9 @@ export const KIT_ITEM_SCHEMA = {
     url: { ...TEXT, description: "page: its address" },
     picture: { ...TEXT, description: "page: a picture for it, https or data URL" },
     ask: { ...TEXT, maxLength: KIT_CARDS_LIMITS.ask, description: "What pressing the card says to you" },
+    opened: { type: "boolean", description: "Draw the card opened: every turn, the facts in wells (when, where, status, due), who is invited and how each answered" },
+    attendees: { type: "array", maxItems: KIT_CARDS_LIMITS.attendees, items: { type: "object", properties: { name: TEXT, answer: { type: "string", enum: [...KIT_ATTENDEE_ANSWERS] }, organizer: { type: "boolean" } }, required: ["name"] }, description: "event, opened: who is invited and how each answered" },
+    join: { ...TEXT, description: "event, opened: the meeting link behind its Join button" },
   },
   required: ["face"],
 } as const;
@@ -202,21 +247,35 @@ export const KIT_CARDS_INPUT_SCHEMA = {
             items: {
               type: "object",
               properties: {
-                kind: { type: "string", enum: [...KIT_PART_KINDS], description: "text (markdown), note (one line with a tick), link, rows (a list, each row with a lead: use person leads for a list of people), draft (text the owner can edit), answer (a field for the owner's own words), sources, pictures, sheet (a table as a spreadsheet grid) or divider" },
+                kind: { type: "string", enum: [...KIT_PART_KINDS], description: "text (markdown), note (one line with a tick), link, rows (a list, each row with a lead: use person leads for a list of people), draft (text the owner can edit), answer (a field for the owner's own words), sources, pictures, sheet (a table as a spreadsheet grid), divider, facts (wells with a label, a value and the old value struck through), quote (someone's words in a well with their face), table (a small table in a well), people (a strip of faces with names), days (a strip of days), chart (a line with its figure), steps (how far along something is), player (a track with play controls) or files (files as rows in a well)" },
                 markdown: { ...TEXT, description: "text: the words" },
-                text: { ...TEXT, description: "note: the line. draft: the message" },
+                facts: { type: "array", maxItems: KIT_CARDS_LIMITS.facts, items: { type: "object", properties: { label: TEXT, value: TEXT, was: { ...TEXT, description: "The old value, shown struck through" } }, required: ["label", "value"] }, description: "facts: each well" },
+                people: { type: "array", maxItems: KIT_CARDS_LIMITS.people, items: { type: "object", properties: { name: TEXT, platform: TEXT }, required: ["name"] }, description: "people: each face; log looks up the pictures" },
+                days: { type: "array", maxItems: KIT_CARDS_LIMITS.days, items: { type: "object", properties: { label: { ...TEXT, description: "Mon" }, day: { ...TEXT, description: "14" }, note: TEXT, on: { type: "boolean", description: "The day that matters" } }, required: ["label", "day"] }, description: "days: each day" },
+                points: { type: "array", maxItems: KIT_CARDS_LIMITS.points, items: { type: "number" }, description: "chart: the line, oldest first" },
+                value: { ...TEXT, description: "chart: the figure above the line, e.g. $12,480" },
+                change: { ...TEXT, description: "chart: the change beside the figure, e.g. +4.2%" },
+                done: { type: "number", description: "steps: how many are done" },
+                of: { type: "number", description: "steps: how many there are" },
+                detail: { ...TEXT, description: "steps, player: a quiet line under the label or title" },
+                title: { ...TEXT, description: "player: the track or playlist" },
+                picture: { ...TEXT, description: "player: its cover, https or data URL" },
+                playing: { type: "boolean", description: "player: whether it is playing" },
+                platform: { ...TEXT, description: "quote: the platform they said it on" },
+                files: { type: "array", maxItems: KIT_CARDS_LIMITS.files, items: { type: "object", properties: { name: TEXT, type: { ...TEXT, description: "PDF, DOC, PNG" }, detail: TEXT, url: TEXT }, required: ["name"] }, description: "files: each file" },
+                text: { ...TEXT, description: "note: the line. draft: the message. quote: what they said" },
                 url: { ...TEXT, description: "link: where it goes" },
-                label: { ...TEXT, description: "link: what it says" },
+                label: { ...TEXT, description: "link: what it says. chart: what the figure is. steps: where it stands, e.g. 10 min left" },
                 heading: { ...TEXT, description: "rows: a heading above them" },
-                rows: { type: "array", maxItems: KIT_CARDS_LIMITS.rows, items: { type: "object", properties: { title: TEXT, detail: TEXT, url: TEXT, ask: { ...TEXT, description: "What pressing the row says to you" }, lead: KIT_LEAD_SCHEMA }, required: ["title"] }, description: "rows: each row" },
+                rows: { type: "array", maxItems: KIT_CARDS_LIMITS.rows, items: { type: "object", properties: { title: TEXT, detail: TEXT, url: TEXT, ask: { ...TEXT, description: "What pressing the row says to you" }, end: { ...TEXT, description: "A word at the row's right, e.g. Going" }, lead: KIT_LEAD_SCHEMA }, required: ["title"] }, description: "rows: each row" },
                 to: { ...TEXT, description: "draft: who it is to" },
                 subject: { ...TEXT, description: "draft: a subject line" },
                 placeholder: { ...TEXT, description: "answer: the field's hint" },
                 ask: { ...TEXT, description: "answer: words put before what the owner types" },
                 sources: { type: "array", maxItems: KIT_CARDS_LIMITS.rows, items: { type: "object", properties: { title: TEXT, url: TEXT }, required: ["title"] }, description: "sources: where it came from" },
                 pictures: { type: "array", maxItems: KIT_CARDS_LIMITS.pictures, items: TEXT, description: "pictures: https or data URLs" },
-                name: { ...TEXT, description: "sheet: the sheet's name" },
-                cells: { type: "array", maxItems: KIT_CARDS_LIMITS.sheetRows, items: { type: "array", maxItems: KIT_CARDS_LIMITS.sheetColumns, items: TEXT }, description: "sheet: the table, row by row, the column names first" },
+                name: { ...TEXT, description: "sheet: the sheet's name. quote: who said it" },
+                cells: { type: "array", maxItems: KIT_CARDS_LIMITS.sheetRows, items: { type: "array", maxItems: KIT_CARDS_LIMITS.sheetColumns, items: TEXT }, description: "sheet, table: the table, row by row, the column names first" },
               },
               required: ["kind"],
             },
