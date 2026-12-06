@@ -161,6 +161,14 @@ Pass `person` (and `platform` to pick one app) to open that person's chat instea
 - something you propose: family `action`
 - a job that is running: family `task`, with `progress` on the head
 
+To show one thing from an app the way that kind of thing looks, give the card an `item` instead of a head and parts:
+
+- a chat with one person: `{ "face": "conversation", "person": "Sam", "platform": "discord", "turns": [...] }` shows their picture, the app's badge and the last two turns
+- a group chat or channel: face `thread`, with a `title` and `turns` that each name who wrote them
+- an `email`, an `event`, a `task`, a `document`, a `page`, a `picture` or a `notice`
+
+A list of people is a `rows` part where every row has a `person` lead (name as the title, their role or handle as the detail). A table is a `sheet` part: `cells` row by row, the column names first.
+
 A `person` lead takes a name and platform; log adds their picture and the platform's badge. Each button's `ask` is what pressing it says to you, as their next message. A draft they edited comes with it, so send the edited text. Nothing is sent to anyone from a card.
 
 ```json
