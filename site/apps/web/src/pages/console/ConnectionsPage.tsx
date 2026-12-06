@@ -15,6 +15,7 @@ import { ConnectionList, type ConnectionItem } from './ConnectionList'
 import { ConnectionPlatformFilter } from './ConnectionPlatformFilter'
 import { PlatformSignInDialog } from './PlatformSignInDialog'
 import { PlatformConnectionTongue } from './PlatformConnectionTongue'
+import { faFiverr } from '@/lib/brandIcons'
 import { BrowserCheckDialog } from './BrowserCheckDialog'
 import { checkConnection, loadConnections, moveConnectionBrowser, openSignInLink, saveConnectionKeys, setConnectionBrowser, type LocalConnections } from './connectionsData'
 import { targetKey } from './consoleClient'
@@ -32,7 +33,7 @@ const PLATFORMS: Platform[] = [
   { service: 'linkedin', label: 'LinkedIn', icon: faLinkedin, summary: 'Read the account’s LinkedIn session and keep its cookies.' },
   { service: 'tiktok', label: 'TikTok', icon: faTiktok, summary: 'Post and delete videos, search and read stats from the account.' },
   { service: 'youtube', label: 'YouTube', icon: faYoutube, summary: 'Publish and delete videos from the account’s channel.' },
-  { service: 'fiverr', label: 'Fiverr', icon: faPlug, summary: 'Keep the account’s Fiverr session and check it.' },
+  { service: 'fiverr', label: 'Fiverr', icon: faFiverr, summary: 'Keep the account’s Fiverr session and check it.' },
 ]
 
 type ExtensionProvider = { key: string; label: string; logo: string; meta: string; category: string }

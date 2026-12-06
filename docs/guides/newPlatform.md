@@ -60,6 +60,16 @@ from browser import proxyGate
 
 - TypeScript reaches it by its path (`python/session/inspectSession.py`); tests import it the same way (`sys.path.insert(0, 'python'); from login import autoLogin`).
 
+### A new platform
+
+- `log new platform <name> --apply` (MCP `newPlatform`) writes and wires the server side: session, command, MCP tool, engine, routes and docs.
+- It then lists, under `!!! <Label> IS NOT FINISHED`, the console pieces still missing. Make every one in the same pass:
+  - its card in Connections' "Add a connection" (`PLATFORMS` in `site/apps/web/src/pages/console/ConnectionsPage.tsx`), with a real logo, not `faPlug`;
+  - its animated preview above that card (`PLATFORM_DEMOS` in `site/apps/web/src/landing/PlatformDemos.tsx`), showing what log really does there;
+  - its logo in Events and Platforms (`platformIcons` in `site/apps/web/src/pages/console/EventLogo.tsx`); a brand Font Awesome lacks goes in `site/apps/web/src/lib/brandIcons.ts` from `simple-icons`;
+  - its schema (`src/<name>/schema.yaml`).
+- The list lives in `src/scaffold/platform/helpers/console.ts`. `bun run check:platforms` (lefthook pre-commit) reads the same list and refuses the commit until each piece is there.
+
 ### A new script
 
 - Put it in its domain folder under `scripts/`; its repo root is two folders up (`join(import.meta.dir, "..", "..")`) and `src` is `../../src/`.

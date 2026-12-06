@@ -1,10 +1,11 @@
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
+import { faFiverr } from '@/lib/brandIcons'
 import { faDiscord, faFacebook, faInstagram, faLinkedin, faRedditAlien, faSlack, faTiktok, faXTwitter, faYoutube } from '@fortawesome/free-brands-svg-icons'
 import type { IconDefinition } from '@fortawesome/fontawesome-svg-core'
 import { faMicrochip, faPlug } from '@fortawesome/free-solid-svg-icons'
 import type { ConsoleEvent } from './eventsData'
 
-const platformIcons: Record<string, IconDefinition> = { facebook: faFacebook, twitter: faXTwitter, discord: faDiscord, slack: faSlack, instagram: faInstagram, reddit: faRedditAlien, linkedin: faLinkedin, tiktok: faTiktok, youtube: faYoutube }
+const platformIcons: Record<string, IconDefinition> = { facebook: faFacebook, twitter: faXTwitter, discord: faDiscord, slack: faSlack, instagram: faInstagram, reddit: faRedditAlien, linkedin: faLinkedin, tiktok: faTiktok, youtube: faYoutube, fiverr: faFiverr }
 
 const modelLogos: Record<string, string> = { subq: '/logos/stack/subq.svg', jev: '/logos/tools/typesafeDark.svg' }
 

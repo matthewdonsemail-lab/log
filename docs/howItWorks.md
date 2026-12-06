@@ -73,7 +73,10 @@ log is **platform-agnostic**. Each platform has its own engine:
 
 A command that acts on one platform names it first: `log facebook publish`,
 `log twitter reply`, `log reddit session check`. A new platform is one
-command, `log new platform <name>`. Every platform's internal calls are read
+command, `log new platform <name>`, which then lists the console pieces the
+platform still needs (its Connections card, logo, animated preview and
+schema); `check:platforms` refuses every commit until they are all there.
+Every platform's internal calls are read
 with rea (their code as well as their network) and documented under
 `docs/platforms/<platform>/`.
 
