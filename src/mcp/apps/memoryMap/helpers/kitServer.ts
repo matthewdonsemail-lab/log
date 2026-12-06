@@ -97,3 +97,18 @@ export function serveKit(dist: string, feed: Partial<KitFeed>, env: Record<strin
   started = true;
   return kitOrigin(env);
 }
+
+const AVATAR_LINK = new RegExp(`"${MEMORY_MAP_KIT_AVATAR_PATH.replace(/\//g, "\\/")}([0-9a-f]{16,128})"`, "g");
+
+export function withPicturesInline<T>(data: T, avatar: (hash: string) => Uint8Array | null): T {
+  const pictures = new Map<string, string>();
+  const json = JSON.stringify(data).replace(AVATAR_LINK, (_whole, hash: string) => {
+    if (!pictures.has(hash)) {
+      const bytes = avatar(hash);
+      const type = bytes ? pictureTypeOf(bytes) : null;
+      pictures.set(hash, bytes && type ? `data:${type};base64,${Buffer.from(bytes).toString("base64")}` : "");
+    }
+    return JSON.stringify(pictures.get(hash));
+  });
+  return JSON.parse(json) as T;
+}

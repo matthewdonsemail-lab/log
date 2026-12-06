@@ -256,7 +256,7 @@ export const mcpServer = {
       { kind: 'symbol', file: 'src/mcp/apps/memoryMap/helpers/kitServer.ts', name: 'kitDist' },
       { kind: 'symbol', file: 'src/mcp/apps/memoryMap/helpers/kitServer.ts', name: 'serveKit' },
       { kind: 'symbol', file: 'src/mcp/apps/memoryMap/helpers/kitWidget.ts', name: 'kitWidgetFiles' },
-      { kind: 'symbol', file: 'src/mcp/apps/memoryMap/helpers/kitWidget.ts', name: 'withPicturesInline' },
+      { kind: 'symbol', file: 'src/mcp/apps/memoryMap/helpers/kitServer.ts', name: 'withPicturesInline' },
       { kind: 'symbol', file: 'src/mcp/apps/memoryMap/client.ts', name: 'warmMemoryMap' },
       { kind: 'uses', file: 'src/mcp/apps/memoryMap/widget/main.ts', name: 'HARNESS_LOOKS' },
       { kind: 'uses', file: 'src/mcp/apps/memoryMap/widget/main.ts', name: 'HARNESS_KIT_COLOURS' },
