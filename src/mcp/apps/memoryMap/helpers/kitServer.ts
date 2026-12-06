@@ -1,0 +1,71 @@
+import { existsSync } from "node:fs";
+import { join, normalize, sep } from "node:path";
+import { MEMORY_MAP_KIT_AVATAR_PATH, MEMORY_MAP_KIT_DATA_PATH, MEMORY_MAP_KIT_ENV, MEMORY_MAP_KIT_FRAME, MEMORY_MAP_KIT_PATH, MEMORY_MAP_PORT, MEMORY_MAP_PORT_ENV } from "../types.ts";
+
+export function kitDist(env: Record<string, string | undefined> = process.env): string | null {
+  const root = env[MEMORY_MAP_KIT_ENV]?.trim();
+  if (!root) return null;
+  const dist = join(root, "dist");
+  return existsSync(join(dist, "index.html")) ? dist : null;
+}
+
+export function kitPort(env: Record<string, string | undefined> = process.env): number {
+  const given = Number(env[MEMORY_MAP_PORT_ENV]);
+  return Number.isInteger(given) && given > 0 && given < 65536 ? given : MEMORY_MAP_PORT;
+}
+
+export function kitOrigin(env: Record<string, string | undefined> = process.env): string {
+  return `http://127.0.0.1:${kitPort(env)}`;
+}
+
+export function kitMapUrl(origin: string, rev: string): string {
+  return `${origin}/?window=meeting-reminder&frame=${encodeURIComponent(MEMORY_MAP_KIT_FRAME)}&extra=${encodeURIComponent(JSON.stringify({ path: MEMORY_MAP_KIT_PATH }))}&data=log&rev=${encodeURIComponent(rev)}`;
+}
+
+export function kitFilePath(dist: string, pathname: string): string | null {
+  const wanted = normalize(join(dist, decodeURIComponent(pathname === "/" ? "/index.html" : pathname)));
+  return wanted === dist || wanted.startsWith(dist + sep) ? wanted : null;
+}
+
+export interface KitFeed {
+  read: () => unknown;
+  avatar: (hash: string) => Uint8Array | null;
+}
+
+const PICTURE_TYPES: readonly [string, readonly number[]][] = [["image/png", [0x89, 0x50, 0x4e, 0x47]], ["image/jpeg", [0xff, 0xd8, 0xff]], ["image/gif", [0x47, 0x49, 0x46]], ["image/webp", [0x52, 0x49, 0x46, 0x46]]];
+
+export function pictureTypeOf(bytes: Uint8Array): string | null {
+  return PICTURE_TYPES.find(([, magic]) => magic.every((byte, index) => bytes[index] === byte))?.[0] ?? null;
+}
+
+function avatarAnswer(feed: KitFeed, hash: string): Response {
+  const bytes = /^[0-9a-f]{16,128}$/.test(hash) ? feed.avatar(hash) : null;
+  const type = bytes ? pictureTypeOf(bytes) : null;
+  return bytes && type ? new Response(bytes, { headers: { "content-type": type, "cache-control": "private, max-age=86400" } }) : new Response("notFound", { status: 404 });
+}
+
+let serving: { dist: string; feed: KitFeed } | null = null;
+let started = false;
+
+export function serveKit(dist: string, feed: KitFeed, env: Record<string, string | undefined> = process.env): string {
+  serving = { dist, feed };
+  if (started) return kitOrigin(env);
+  try {
+    Bun.serve({
+      hostname: "127.0.0.1",
+      port: kitPort(env),
+      async fetch(request) {
+        const url = new URL(request.url);
+        if (!serving) return new Response("notServing", { status: 503 });
+        if (url.pathname === MEMORY_MAP_KIT_DATA_PATH) return Response.json(serving.feed.read(), { headers: { "cache-control": "no-store" } });
+        if (url.pathname.startsWith(MEMORY_MAP_KIT_AVATAR_PATH)) return avatarAnswer(serving.feed, url.pathname.slice(MEMORY_MAP_KIT_AVATAR_PATH.length));
+        const path = kitFilePath(serving.dist, url.pathname);
+        if (!path) return new Response("outsideKit", { status: 403 });
+        const file = Bun.file(path);
+        return (await file.exists()) ? new Response(file) : new Response("notFound", { status: 404 });
+      },
+    });
+  } catch {}
+  started = true;
+  return kitOrigin(env);
+}

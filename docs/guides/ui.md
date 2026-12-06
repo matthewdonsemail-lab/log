@@ -138,6 +138,21 @@ In an MCP Apps host the person already sees the view, so say what it means in a 
 - **Data:** the sources are one registry, `REPORT_SOURCES` in `src/mcp/apps/report/helpers/sources.ts`. A new source is one entry there (schema, reader, starter, text).
 - **What the page loads:** nothing from the internet; React, the kit and Geist are inlined.
 
+### The memory map
+
+`memoryMap` draws everything log remembers as a map the person moves around in: saved notes, facts about people, and described pictures and files. Regions are zoomed into, each memory gets a card when the person is close, and an open memory shows where it came from.
+
+```json
+{ "query": "invoice" }
+```
+
+- The person switches between topics, time, apps and people in the map itself; `grouping` only shapes the text version.
+- `query` keeps only the memories that match.
+- Each card shows the platform's logo, who it is about ("You promised" a person) and what was said; opened, it shows the conversation around it.
+- It reads log.db only, stays open, and picks up new memories by itself.
+- The map is drawn by the map kit on the person's computer (`LOG_MEMORY_MAP_KIT` names its folder). Without the kit, or in a host that can't draw, the regions come back as text and the result says `drawn: false`.
+- Use it when the person asks what log remembers, wants to look around their memory, or asks about a person or a month and would rather see it than read it. After it draws, say what stands out in a sentence or two.
+
 ## The rules these tools fall under
 
 Each by its number and first line. The full text is in AGENTS.md (`log://agents`); the core rules are in full in `getGuide({ topic: "logMcpInstructions" })`.

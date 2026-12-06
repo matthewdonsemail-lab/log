@@ -8,6 +8,8 @@ import { MACHINE_TOOL, MAP_TOOL, REPORT_TOOL, REPORT_URI, REPORT_VIEW_META_KEY }
 import { SIGN_IN_TOOL } from "./signIn/types.ts";
 import { readBlocksResource } from "./blocks/client.ts";
 import { BLOCKS_DESCRIPTION, BLOCKS_TOOL, BLOCKS_URI, OVERVIEW_TOOL } from "./blocks/types.ts";
+import { memoryMapCsp, readMemoryMapResource } from "./memoryMap/client.ts";
+import { MEMORY_MAP_DESCRIPTION, MEMORY_MAP_TOOL, MEMORY_MAP_URI } from "./memoryMap/types.ts";
 
 export const VIEW_META_KEY = REPORT_VIEW_META_KEY;
 export const CARD_MAX_PRIMARY_ACTIONS = 1;
@@ -84,6 +86,19 @@ export const CARDS: AppCard[] = [
     uiOnly: true,
     csp: () => ({ connectDomains: [], resourceDomains: [] }),
     read: () => readBlocksResource() as Promise<CardResource>,
+  },
+  {
+    uri: MEMORY_MAP_URI,
+    name: "Memory map",
+    description: MEMORY_MAP_DESCRIPTION,
+    tools: [MEMORY_MAP_TOOL],
+    asks: "Show the memory map in the chat: everything log remembers (notes, facts about people, pictures and files) as regions to zoom into, grouped by topics, time, apps or people, with a card for each memory.",
+    prompts: ["show me my memory map", "open the memory map by people", "show what log remembers as a map", "show the memory map for last month"],
+    invoking: "Drawing the memory map",
+    invoked: "Memory map drawn",
+    uiOnly: true,
+    csp: () => memoryMapCsp(),
+    read: () => readMemoryMapResource() as Promise<CardResource>,
   },
 ];
 

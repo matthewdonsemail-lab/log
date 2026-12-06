@@ -15,6 +15,7 @@ const INLINE = `'${["unsafe", "inline"].join("-")}'`;
 export interface AppCsp {
   connectDomains?: string[];
   resourceDomains?: string[];
+  frameDomains?: string[];
 }
 export interface AppDirective {
   tool: string;
@@ -96,7 +97,7 @@ export function appCsp(csp: AppCsp = {}): string {
     `font-src data: ${res}`.trim(),
     `media-src ${res || "'none'"}`,
     `connect-src ${conn || "'none'"}`,
-    "frame-src 'none'",
+    `frame-src ${origins(csp.frameDomains) || "'none'"}`,
     "base-uri 'none'",
     "form-action 'none'",
   ].join("; ");

@@ -2,7 +2,7 @@ export interface HostCase {
   name: string;
   theme: "light" | "dark";
   html: string;
-  csp: { connectDomains: string[]; resourceDomains: string[] };
+  csp: { connectDomains: string[]; resourceDomains: string[]; frameDomains?: string[] };
   tool: string;
   toolInput: Record<string, unknown>;
   result: Record<string, unknown>;
