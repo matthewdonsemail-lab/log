@@ -30,6 +30,7 @@ function themed(context: McpUiHostContext | undefined): void {
   applyDocumentTheme(next);
   if (next === theme) return;
   theme = next;
+  if (shown?.page) return showPage(shown.page);
   const frame = root.querySelector("iframe");
   if (frame && shown) frame.src = framed(shown);
 }
@@ -41,6 +42,21 @@ const pageWithAsks = (page: string): string => page.replace("</body>", `${ASK_SC
 function viewOf(answer: ToolAnswer | null | undefined): MapView | null {
   const view = answer?._meta?.[VIEW_KEY] as Partial<MapView> | undefined;
   return view && typeof view.url === "string" && typeof view.rev === "string" ? { url: view.url, rev: view.rev, ask: view.ask && typeof view.ask === "object" ? view.ask : {}, still: view.still === true, ...(typeof view.page === "string" ? { page: view.page } : {}) } : null;
+}
+
+function showPage(page: string): void {
+  root.classList.add("logCardsRoot");
+  const frame = document.createElement("iframe");
+  frame.title = "Cards";
+  frame.src = URL.createObjectURL(new Blob([pageWithAsks(page).replace(/data-kit-theme="(light|dark)"/, `data-kit-theme="${theme}"`)], { type: "text/html;charset=utf-8" }));
+  frame.addEventListener("load", () => {
+    const inside = frame.contentDocument;
+    const cards = inside?.querySelector(".logCardsView");
+    if (!inside || !cards) return;
+    frame.style.inlineSize = `${Math.ceil(cards.scrollWidth) + 4}px`;
+    frame.style.blockSize = `${Math.ceil(inside.documentElement.scrollHeight)}px`;
+  });
+  root.replaceChildren(frame);
 }
 
 function show(view: MapView | null): void {
@@ -55,15 +71,7 @@ function show(view: MapView | null): void {
   shown = view;
   if (view.page) {
     ready = true;
-    const frame = document.createElement("iframe");
-    frame.title = "Cards";
-    frame.className = "logPage";
-    frame.src = URL.createObjectURL(new Blob([pageWithAsks(view.page)], { type: "text/html;charset=utf-8" }));
-    frame.addEventListener("load", () => {
-      const height = frame.contentDocument?.documentElement.scrollHeight;
-      if (height) frame.style.height = `${height}px`;
-    });
-    root.replaceChildren(frame);
+    showPage(view.page);
     return;
   }
   ready = false;

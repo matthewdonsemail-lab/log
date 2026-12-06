@@ -28,7 +28,7 @@
         if (!(rule instanceof CSSStyleRule)) return true;
         try {
           return rule.selectorText.split(",").some((one) => {
-            const plain = one.replace(/::?[a-z-]+(\([^)]*\))?/gi, "").trim() || "*";
+            const plain = one.replace(/:not\(\[data-kit-theme="dark"\]\)|\[data-kit-theme="dark"\]/g, "").replace(/::?[a-z-]+(\([^)]*\))?/gi, "").trim() || "*";
             return Boolean(document.querySelector(plain));
           });
         } catch {
@@ -60,5 +60,5 @@
       const root = document.documentElement;
       const attributes = [...root.attributes].map((each) => `${each.name}="${each.value.replace(/"/g, "&quot;")}"`).join(" ");
       const view = document.querySelector(".logCardsView")?.outerHTML ?? "";
-      return `<!doctype html><html ${attributes}><head><meta charset="utf-8"><style>${css.join("\n")}</style><style>html,body{margin:0;background:transparent}.logCardsView{position:static!important;overflow:visible!important}</style></head><body><div id="kit" class="frameHost logCards"><div class="frameInner">${view}</div></div></body></html>`;
+      return `<!doctype html><html ${attributes}><head><meta charset="utf-8"><style>${css.join("\n")}</style><style>html.kitFrame,html.kitFrame body{height:auto!important;overflow:visible!important;background:transparent!important;margin:0}html.kitFrame #kit.frameHost{height:auto!important;width:auto!important}html.kitFrame .logCardsView{position:static!important;overflow:visible!important;display:flex!important;flex-direction:column!important;align-items:flex-start!important;justify-content:flex-start!important;padding:2px 2px 6px!important;gap:10px!important}html.kitFrame .logCardsTitle{display:none!important}</style></head><body><div id="kit" class="frameHost logCards"><div class="frameInner">${view}</div></div></body></html>`;
 })
