@@ -15,6 +15,8 @@ export const MEMORY_MAP_KIT_AVATAR_PATH = "/avatar/";
 export const MEMORY_MAP_KIT_THREAD_PATH = "/logThread.json";
 export const MEMORY_MAP_KIT_THREAD_VIEW = "thread";
 export const MEMORY_MAP_ASK_MESSAGE = "logAsk";
+export const MEMORY_MAP_READY_MESSAGE = "logKitReady";
+export const MEMORY_MAP_READY_MS = 6000;
 export const MEMORY_MAP_ASK_MAX = 2000;
 
 export const MEMORY_MAP_OUTPUT_SCHEMA = {

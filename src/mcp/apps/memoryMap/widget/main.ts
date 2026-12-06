@@ -1,6 +1,6 @@
 import { App as HostApp, applyDocumentTheme } from "@modelcontextprotocol/ext-apps";
 import type { McpUiHostContext } from "@modelcontextprotocol/ext-apps";
-import { MEMORY_MAP_ASK_MAX, MEMORY_MAP_ASK_MESSAGE, MEMORY_MAP_DATA_ID, MEMORY_MAP_REFRESH_MS, MEMORY_MAP_TOOL } from "../types.ts";
+import { MEMORY_MAP_ASK_MAX, MEMORY_MAP_ASK_MESSAGE, MEMORY_MAP_DATA_ID, MEMORY_MAP_READY_MESSAGE, MEMORY_MAP_READY_MS, MEMORY_MAP_REFRESH_MS, MEMORY_MAP_TOOL } from "../types.ts";
 
 interface MapView {
   url: string;
@@ -19,6 +19,7 @@ const EMPTY_WORDS = "The map can't be drawn on this computer yet. Its regions ar
 const root = document.getElementById("root") as HTMLElement;
 const app = new HostApp({ name: "log memory map", version: "1.0.0" });
 let shown: MapView | null = null;
+let ready = false;
 let theme: "light" | "dark" = "light";
 
 const framed = (view: MapView): string => `${view.url}&theme=${theme}`;
@@ -47,10 +48,17 @@ function show(view: MapView | null): void {
   }
   if (shown?.rev === view.rev) return;
   shown = view;
+  ready = false;
+  const status = document.createElement("p");
+  status.className = "logStatus";
+  status.textContent = view.still ? "Loading the cards…" : "Loading the map…";
   const frame = document.createElement("iframe");
   frame.title = view.still ? "Cards" : "Memory map";
   frame.src = framed(view);
-  root.replaceChildren(frame);
+  root.replaceChildren(status, frame);
+  setTimeout(() => {
+    if (!ready && status.isConnected) status.textContent = `This app didn't open log's page at ${new URL(view.url).origin}, so nothing can show here. log is running and holds the ${view.still ? "cards" : "map"}; the host is blocking the page.`;
+  }, MEMORY_MAP_READY_MS);
 }
 
 async function refresh(): Promise<void> {
@@ -63,6 +71,11 @@ async function refresh(): Promise<void> {
 function asked(event: MessageEvent): void {
   const frame = root.querySelector("iframe");
   if (!frame || !shown || event.source !== frame.contentWindow || event.origin !== new URL(shown.url).origin) return;
+  if ((event.data as Record<string, unknown> | null)?.[MEMORY_MAP_READY_MESSAGE] === true) {
+    ready = true;
+    root.querySelector(".logStatus")?.remove();
+    return;
+  }
   const text = (event.data as Record<string, unknown> | null)?.[MEMORY_MAP_ASK_MESSAGE];
   if (typeof text !== "string" || !text.trim()) return;
   void app.sendMessage({ role: "user", content: [{ type: "text", text: text.trim().slice(0, MEMORY_MAP_ASK_MAX) }] }).catch(() => {});
