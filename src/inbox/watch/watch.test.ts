@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { addPending, claimPoll, claimWatcher, ensureLiveWatchers, hookReaderOf, inboxContext, localTime, newMessages, pollReaders, releasePoll, releaseWatcher, storedInboxContext, storedWaiting, takeAlerts, takePending, watchHolder } from "./index.ts";
+import { addPending, claimPoll, claimWatcher, ensureLiveWatchers, hookReaderOf, inboxContext, localTime, replySteps, newMessages, pollReaders, releasePoll, releaseWatcher, storedInboxContext, storedWaiting, takeAlerts, takePending, watchHolder } from "./index.ts";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import type { InboxReader, InboxThread } from "./index.ts";
 import { db } from "../store/index.ts";
@@ -109,7 +109,8 @@ describe("inbox watch", () => {
     expect(text).toContain(">>> NEW MESSAGE (1)");
     expect(text).toContain(">>> NEW DISCORD MESSAGE (1)");
     expect(text).toContain("VIBE BOT on discord myDiscordName (replied to you in a server channel)");
-    expect(text).toContain("`discordSendLive` { account: \"myDiscordName\", channel: \"<channel>\"");
+    expect(text).not.toContain("discordSendLive");
+    expect(replySteps("discord", "myDiscordName")).toContain("`discordSendLive` { account: \"myDiscordName\", channel: \"<channel>\"");
   });
 
   test("a Discord message in a server channel names the server, the #channel and who sent it, even when the chat was first stored as a dm named after them", () => {
@@ -127,7 +128,8 @@ describe("inbox watch", () => {
     expect(text).toContain(">>> NEW SLACK MESSAGE (1)");
     expect(text).toContain("Sam on slack slackAccount in acme (DM)");
     expect(text).toContain("(chat D0EXAMPLE01)");
-    expect(text).toContain("`slackSendLive` { account: \"slackAccount\"");
+    expect(text).not.toContain("slackSendLive");
+    expect(replySteps("slack", "slackAccount")).toContain("`slackSendLive` { account: \"slackAccount\"");
   });
 });
 

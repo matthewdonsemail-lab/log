@@ -5,6 +5,7 @@ export const OWNER_PLATFORM = 'relate'
 export const OWNER_ACCOUNT = 'graph'
 
 export const OWNER_BATCH_MS = 200
+export const OWNER_STAMP_MS = 30_000
 
 export const OWNER_BATCH_EVENTS = 2000
 
@@ -46,6 +47,7 @@ export type OwnerReply<T> = { ok: true; value: T } | { ok: false; code: string; 
 
 export interface OwnerStatus {
   pid: number
+  codeStamp: number
   generation: number
   file: string
   throughSeq: number
@@ -80,8 +82,11 @@ export interface OwnerOptions {
   facts?: { tick: () => Promise<unknown>; stop: () => void } | null
   pass?: { tick: () => Promise<unknown>; stop: () => void; last: () => unknown } | null
   bots?: { tick: () => Promise<unknown>; stop: () => void } | null
+  codeStamp?: () => number
+  stampMs?: number
+  routes?: Record<string, (body: Record<string, unknown>) => Promise<unknown>>
 }
 
 export type OwnerOutcome = { ok: true; batches: number; reason: string } | { ok: false; code: string; reason: string }
 
-export type EnsureOutcome = 'alive' | 'started' | 'starting' | 'failed' | 'off'
+export type EnsureOutcome = 'alive' | 'started' | 'starting' | 'failed' | 'off' | 'notInstalled'

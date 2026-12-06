@@ -1,7 +1,6 @@
 import { inboxTextWithVoiceNotes } from '../../media/voiceNotes/index'
 import { readByHand, sentByLog, sentByLogIds } from '../byHand/index'
 import { db } from '../store/index'
-import { claimContext } from '../claims/index'
 import { chatMessages, replyChainOf } from '../dbRead/index'
 import { threadLines, turnText } from '../thread/client'
 import { THREAD_TURNS } from '../thread/types'
@@ -134,6 +133,6 @@ export function readPending(reader: string, options: { stored?: boolean; convers
   const { fresh, behind, conversations } = againstTheDb(messages, options.read)
   const loud = alerts.length ? [ONE_PROCESS_LINE, ...alerts].join('\n') : ''
   const hand = (options.byHand ?? safeByHand)(reader)
-  const text = [loud, judged.alerts.join('\n'), inboxContext(fresh), hand, ...(options.conversations ? conversations : []), behindLine(behind), claimContext(fresh), options.stored ? storedInboxContext(twitterAccounts()) : null].filter(Boolean).join('\n\n')
+  const text = [loud, judged.alerts.join('\n'), inboxContext(fresh), hand, ...(options.conversations ? conversations : []), behindLine(behind), options.stored ? storedInboxContext(twitterAccounts()) : null].filter(Boolean).join('\n\n')
   return { reader, messages, alerts, text: text || null }
 }

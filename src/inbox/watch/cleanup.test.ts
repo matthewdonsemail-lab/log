@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { WATCHER_CODE, clearDeadQueueLocks, coolingDown, inboxContext, localTime, stopStaleWatchers } from "./index.ts";
+import { WATCHER_CODE, clearDeadQueueLocks, coolingDown, inboxContext, localTime, replySteps, stopStaleWatchers } from "./index.ts";
 import { liveLock } from "../../twitter/queue/plan/index.ts";
 import { releaseQueueLock, takeQueueLock } from "../../twitter/queue/store/index.ts";
 
@@ -72,11 +72,13 @@ describe("nothing runs stale (rule 108)", () => {
     const before = process.env.LOG_REPLIES;
     process.env.LOG_REPLIES = "auto";
     const text = inboxContext([message])!;
+    const steps = replySteps("twitter", "acct");
     process.env.LOG_REPLIES = "ask";
-    const asked = inboxContext([message])!;
+    const asked = replySteps("twitter", "acct");
     if (before === undefined) delete process.env.LOG_REPLIES;
     else process.env.LOG_REPLIES = before;
-    expect(text).toContain("Send it straight away when it answers what they said");
+    expect(steps).toContain("Send it straight away when it answers what they said");
+    expect(text).not.toContain("Send it straight away");
     expect(asked).toContain("Do NOT send it");
     expect(asked).not.toContain("full authority");
     expect(text).toContain(localTime("2026-11-01T16:08:00Z"));

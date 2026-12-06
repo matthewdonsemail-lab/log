@@ -4,6 +4,7 @@ import { ago } from "../../../../relate/graph/index.ts";
 import type { ConnectedContext } from "../../../../relate/graph/index.ts";
 import { KIT_PROMISE_SLOTS, KIT_RECIPE_KINDS, KIT_RECIPE_LIMITS } from "./types.ts";
 import type { KitRecipe, KitRecipeCards, KitRecipeDeps, KitRoomName } from "./types.ts";
+import { replySteps } from "../../../../inbox/watch/client.ts";
 
 type Card = Record<string, unknown>;
 
@@ -16,6 +17,10 @@ const msOf = (at: string | null): number | null => {
 };
 const listWords = (words: string[]): string => (words.length > 1 ? `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}` : (words[0] ?? ""));
 const PROMISE_TOPICS = new Set<string>(KIT_PROMISE_SLOTS.map((slot) => FACT_TOPICS[slot]).filter((topic): topic is string => Boolean(topic)));
+
+
+const draftSteps = (thread: { platform: string; account: string; conversationId: string }): string =>
+  `First claim the chat: \`inboxClaim\` { platform: "${thread.platform}", account: "${thread.account}", chat: "${thread.conversationId}" }. Then ${replySteps(thread.platform, thread.account)}`;
 
 export function recipeOf(value: unknown): KitRecipe | string {
   const given = value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
@@ -85,7 +90,7 @@ export function groupWaitingCard(recipe: KitRecipe, thread: PersonThread, now: n
     parts: [...(rows.length ? [{ kind: "rows", inline: true, rows }] : []), ...(recipe.draft ? [{ kind: "draft", to: thread.person, text: recipe.draft }] : [])],
     buttons: recipe.draft
       ? [{ label: "Send", tone: "primary", ask: `Send this reply in ${thread.person} on ${thread.app}` }, { label: "Discard", tone: "secondary", ask: `Drop the reply in ${thread.person}` }]
-      : [{ label: "Draft a reply", tone: "primary", ask: `Draft a reply in ${thread.person} on ${thread.app}` }, { label: "Open the chat", tone: "secondary", ask: `Open ${thread.person} on ${thread.app}` }],
+      : [{ label: "Draft a reply", tone: "primary", ask: `Draft a reply in ${thread.person} on ${thread.app}. ${draftSteps(thread)}` }, { label: "Open the chat", tone: "secondary", ask: `Open ${thread.person} on ${thread.app}` }],
   };
 }
 
@@ -103,7 +108,7 @@ export function waitingCard(recipe: KitRecipe, thread: PersonThread, context: Co
   ];
   const buttons = recipe.draft
     ? [{ label: "Send", tone: "primary", ask: `Send this reply to ${thread.person} on ${app}` }, { label: "Discard", tone: "secondary", ask: `Drop the reply to ${thread.person}` }]
-    : [{ label: "Draft a reply", tone: "primary", ask: `Draft a reply to ${thread.person} on ${app}` }, { label: "Open the chat", tone: "secondary", ask: `Open my chat with ${thread.person} on ${app}` }];
+    : [{ label: "Draft a reply", tone: "primary", ask: `Draft a reply to ${thread.person} on ${app}. ${draftSteps(thread)}` }, { label: "Open the chat", tone: "secondary", ask: `Open my chat with ${thread.person} on ${app}` }];
   return {
     id: idOf("waiting", thread.person),
     family: recipe.draft ? "draft" : "action",
@@ -197,7 +202,7 @@ export async function recipeCards(from: unknown, deps: KitRecipeDeps): Promise<K
       continue;
     }
     if (recipe.kind === "find") {
-      const found = findCards(deps.find(recipe.name, KIT_RECIPE_LIMITS.findRead));
+      const found = findCards(await deps.find(recipe.name, KIT_RECIPE_LIMITS.findRead));
       if (!found.length) dropped.push({ path, why: `log holds no memory with "${recipe.name}"` });
       cards.push(...found);
       continue;

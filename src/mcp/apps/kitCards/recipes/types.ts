@@ -20,7 +20,7 @@ export interface KitRecipeDeps {
   thread: (ask: PersonThreadAsk) => PersonThread | null;
   chat: (ask: ChatThreadAsk) => PersonThread | null;
   promises: (most: number) => MemoryMapItem[];
-  find: (words: string, most: number) => MemoryMapItem[];
+  find: (words: string, most: number) => MemoryMapItem[] | Promise<MemoryMapItem[]>;
   relate: (prompt: string) => Promise<ConnectedContext[]>;
   room: (account: string, room: string) => KitRoomName | null;
   now: () => number;
