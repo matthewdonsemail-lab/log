@@ -6,6 +6,9 @@ import { Spinner, toast } from '@listeningkit/ui'
 import { useErrorToast } from '@/lib/useErrorToast'
 import { localConsole } from '@/lib/consoleMode'
 import { loadLocalSettings } from './settingsData'
+import { EventLogo } from './EventLogo'
+import { UsageBar } from './ConnectionList'
+import { platformLabel } from './eventsData'
 import { AccountSettings } from './AccountSettings'
 
 function origin(): string {
@@ -211,10 +214,10 @@ function LocalSettings() {
             <table className="w-full min-w-[560px] text-left text-sm">
               <thead className="border-b border-slate-200 text-slate-600"><tr>{['Platform', 'Account', 'Requests', 'Writes', 'This hour', 'Cooldown'].map((label) => <th key={label} scope="col" className="px-4 py-2 font-medium">{label}</th>)}</tr></thead>
               <tbody className="divide-y divide-slate-100">{data.governors.map((g) => <tr key={`${g.platform}:${g.account}`}>
-                <td className="px-4 py-2">{g.platform}</td>
+                <td className="px-4 py-2"><span className="inline-flex items-center gap-2 font-medium text-slate-700"><EventLogo platform={g.platform} />{platformLabel(g.platform)}</span></td>
                 <td className="px-4 py-2 font-semibold">{g.account}</td>
-                <td className="px-4 py-2 tabular-nums">{g.requests}/{data.requestsPerDay}</td>
-                <td className="px-4 py-2 tabular-nums">{g.writes}/{g.writesPerDay}</td>
+                <td className="px-4 py-2"><UsageBar label="Requests today" used={g.requests} limit={data.requestsPerDay} /></td>
+                <td className="px-4 py-2"><UsageBar label="Writes today" used={g.writes} limit={g.writesPerDay} /></td>
                 <td className="px-4 py-2 tabular-nums">{g.hourRequests}</td>
                 <td className="px-4 py-2">{g.cooldownSeconds ? `${Math.ceil(g.cooldownSeconds / 60)} min` : '—'}</td>
               </tr>)}</tbody>

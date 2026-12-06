@@ -24,6 +24,7 @@ flowchart TD
   s8["9. Compare how maintained each is<br/><i>gh</i>"]
   s9["10. Vendor the owner's pick and wire the engine's session check to…<br/><i>UPSTREAM</i>"]
   s10["11. Check the session through the engine<br/><i>platformSessionCheck account</i>"]
+  s11["12. See what log can do and read on the platform<br/><i>platformSchema, consolePlatforms</i>"]
   s0 --> s1
   s1 --> s2
   s2 --> s3
@@ -34,6 +35,7 @@ flowchart TD
   s7 --> s8
   s8 --> s9
   s9 --> s10
+  s10 --> s11
 ```
 <!-- /stepsDiagram -->
 
@@ -50,6 +52,7 @@ flowchart TD
 | 9 | Compare how maintained each is | `gh api repos/<repo>/commits`, releases, closed issues in the last 30 and 90 days | a table the owner picks from |
 | 10 | Vendor the owner's pick and wire the engine's session check to it | `vendor/<client>` with `UPSTREAM`, `python/<platform>Api/engine.py` ping, the route's library, the platform's spec | the session check passes offline tests and the gates |
 | 11 | Check the session through the engine | `<platform>SessionCheck` { account } | the platform's own answer: `loggedIn` as the account's handle |
+| 12 | See what log can do and read on the platform | `platformSchema` { platform: "<platform>" }, or the console's Platforms screen (`consolePlatforms` { platform: "<platform>" }) | its session check is listed as an account action with the cookies it needs |
 
 ## What the runs taught
 

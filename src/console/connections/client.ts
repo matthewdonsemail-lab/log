@@ -6,9 +6,10 @@ import type { Platform } from "../../cli/runner/helpers/platforms.ts";
 import { localAccountsPath, readLocalAccounts, updateLocalAccount } from "../../accounts/store/index.ts";
 import { driverOrNull, isBrowserDriver } from "../../browser/driver/index.ts";
 import { readCheckRows } from "../accountCheck/index.ts";
+import { REQUESTS_PER_DAY, readConsoleGovernors } from "../settings/index.ts";
 import { browserChoices, readConnectionAccounts } from "./helpers/accounts.ts";
 import { readExtensionStates } from "./helpers/extensions.ts";
-import type { ConnectionAccount, ConnectionsView, ConsoleAccount, ConsoleConnections } from "./types.ts";
+import type { ConnectionAccount, ConnectionGovernor, ConnectionsView, ConsoleAccount, ConsoleConnections } from "./types.ts";
 
 type Env = Record<string, string | undefined>;
 
@@ -30,9 +31,18 @@ export function readConsoleAccounts(path: string = localAccountsPath()): Console
   });
 }
 
+function governorKey(platform: string, name: string): string {
+  return `${platform}:${name.replace(/^@/, "").toLowerCase()}`;
+}
+
+export function readConnectionGovernors(): Map<string, ConnectionGovernor> {
+  return new Map(readConsoleGovernors().map((count) => [governorKey(count.platform, count.account), { requests: count.requests, requestsPerDay: REQUESTS_PER_DAY, writes: count.writes, writesPerDay: count.writesPerDay, hourRequests: count.hourRequests, cooldownSeconds: count.cooldownSeconds }]));
+}
+
 export function readConnectionRows(env: Env = process.env, home = homedir()): ConnectionAccount[] {
   const checks = readCheckRows();
-  return readConnectionAccounts(env, home).map((account) => ({ ...account, lastCheck: checks.get(account.id) ?? null }));
+  const governors = readConnectionGovernors();
+  return readConnectionAccounts(env, home).map((account) => ({ ...account, lastCheck: checks.get(account.id) ?? null, governor: governors.get(governorKey(account.platform, account.name)) ?? null }));
 }
 
 export function loadConnectionsView(env: Env = process.env, home = homedir()): ConnectionsView {

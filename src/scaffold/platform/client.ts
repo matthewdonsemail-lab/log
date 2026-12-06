@@ -1,9 +1,11 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { addImport, addToArray, addToInterface, addToObject, addToReturnedObject, arrayHasText, hasImport, interfaceHasMember, objectHasKey, returnedObjectHasKey } from "./helpers/index.ts";
-import { accountIndex, cliIndex, cliTest, platformDoc, pythonEngine, sessionClient, sessionIndex, specDoc, specIndex } from "./helpers/index.ts";
+import { consoleEdits } from "./helpers/index.ts";
+import { accountIndex, cliIndex, cliTest, platformDoc, pythonEngine, schemaYaml, sessionClient, sessionIndex, specDoc, specIndex } from "./helpers/index.ts";
 import type { NewPlatformOptions, PlannedEdit, PlannedFile, PlatformNames, PlatformPlan } from "./types.ts";
 import { NEW_PLATFORM_RULE } from "./types.ts";
+import { loadPlatformSchema } from "../../platformKit/schema/index.ts";
 
 export const PLATFORM_NAME = /^[a-z][a-zA-Z0-9]*$/;
 
@@ -48,6 +50,10 @@ function read(root: string, path: string): string {
   return readFileSync(join(root, path), "utf8");
 }
 
+export function tregCommitOf(): string {
+  return loadPlatformSchema("twitter").treg.commit;
+}
+
 export function planNewPlatform(root: string, options: NewPlatformOptions): PlatformPlan {
   if (!PLATFORM_NAME.test(options.name)) throw new Error(`${options.name} isn't a platform name: camelCase, starting with a lowercase letter (rule 1)`);
   const n = namesOf(options);
@@ -59,6 +65,7 @@ export function planNewPlatform(root: string, options: NewPlatformOptions): Plat
     { path: `src/${n.name}/account/session/client.ts`, content: sessionClient(n) },
     { path: `src/${n.name}/account/session/index.ts`, content: sessionIndex() },
     { path: `src/${n.name}/account/index.ts`, content: accountIndex() },
+    { path: `src/${n.name}/schema.yaml`, content: schemaYaml(n, tregCommitOf()) },
     { path: `src/cli/${n.name}/index.ts`, content: cliIndex(n) },
     { path: `src/cli/${n.name}/${n.name}.test.ts`, content: cliTest(n) },
     { path: `python/${n.name}Api/__init__.py`, content: "" },
@@ -85,8 +92,10 @@ export function planNewPlatform(root: string, options: NewPlatformOptions): Plat
     { path: FILES.extenders, what: `EXTENDERS gains ${n.name}, writing its events into the shared tables (#97)`, apply: (s) => addToObject(s, "EXTENDERS", n.name, `makeExtender({ platform: '${n.name}', chatKind: () => 'dm' })`), landed: (s) => objectHasKey(s, "EXTENDERS", n.name) },
     { path: FILES.guides, what: `GUIDE_TOPICS gains ${n.name}`, apply: (s) => addToObject(s, "GUIDE_TOPICS", n.name, `{ about: ${JSON.stringify(`A ${n.label} account's session`)}, commands: ["${n.name}:session"], skills: [] }`), landed: (s) => objectHasKey(s, "GUIDE_TOPICS", n.name) },
   ];
+  edits.push(...consoleEdits(root, n));
   const notes: string[] = [];
   if (!n.library) notes.push(`No client is vendored: python/${n.name}Api/engine.py answers engineNotBuilt until one is (--library vendor/<folder>).`);
+  notes.push(`src/${n.name}/schema.yaml lists its session check only: add each new tool to its actions, and when treg has the platform, name it in TREG_PLATFORM_NAMES (src/platformKit/schema/types.ts) and run bun scripts/schema/fromTreg.ts.`);
   return { names: n, files, edits, notes };
 }
 

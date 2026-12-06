@@ -5,7 +5,7 @@ import type { SignInStore } from "../../platformKit/signIn/index.ts";
 import type { ConsoleSignInDeps } from "../signIn/index.ts";
 
 export const BROWSER_OPERATIONS = ["browserState", "browserOpen", "browserFrame", "browserInput", "browserAction", "browserSaveState", "browserClose"] as const;
-export const CONSOLE_OPERATIONS = ["connectionsList", "credentialsSave", "credentialsRead", "accountCheck", "accountSignIn", "signInLinkOpen", "accountBrowser", "accountBrowserMove", "usage", "events", ...BROWSER_OPERATIONS] as const;
+export const CONSOLE_OPERATIONS = ["connectionsList", "credentialsSave", "credentialsRead", "accountCheck", "accountSignIn", "signInLinkOpen", "accountBrowser", "accountBrowserMove", "platformsList", "usage", "events", ...BROWSER_OPERATIONS] as const;
 export type ConsoleOperation = (typeof CONSOLE_OPERATIONS)[number];
 
 export interface ConsoleTwin {
@@ -22,6 +22,7 @@ export const CONSOLE_TWINS: Readonly<Record<ConsoleOperation, ConsoleTwin>> = {
   signInLinkOpen: { commands: ["sessionsSignIn"] },
   accountBrowser: { commands: ["localAccountAdd"] },
   accountBrowserMove: { commands: ["browserMove", "browserMoveLive"] },
+  platformsList: { commands: ["platformSchema", "consolePlatforms"] },
   usage: { commands: ["consoleUsage"] },
   events: { commands: ["consoleEvents"] },
   browserState: { commands: ["browserView"] },
@@ -60,6 +61,7 @@ export const CONSOLE_SAFE_ERRORS = [
   "credentialValidationUnavailable",
   "credentialSaveUnconfirmed",
   "browserProviderUnavailable",
+  "browserPathNotFound",
   "accountNotFound",
   "accountCheckBusy",
   "accountCheckStopped",
@@ -72,6 +74,7 @@ export const CONSOLE_SAFE_ERRORS = [
   "signInRouteUnavailable",
   "sessionSaveUnconfirmed",
   "usageRangeInvalid",
+  "consolePlatformInvalid",
   "browserMissing",
   "browserViewerUnavailable",
   "browserGenerationChanged",
@@ -104,6 +107,7 @@ export const CONSOLE_ERROR_STATUS: Readonly<Record<string, number>> = {
   signInInputInvalid: 400,
   cookiesIncomplete: 400,
   usageRangeInvalid: 400,
+  consolePlatformInvalid: 400,
   credentialRejected: 422,
   credentialRateLimited: 429,
   accountNotFound: 404,
@@ -118,6 +122,7 @@ export const CONSOLE_ERROR_STATUS: Readonly<Record<string, number>> = {
   credentialSaveUnconfirmed: 503,
   credentialValidationUnavailable: 503,
   browserProviderUnavailable: 503,
+  browserPathNotFound: 400,
   browserMissing: 404,
   browserViewerUnavailable: 503,
   browserGenerationChanged: 409,

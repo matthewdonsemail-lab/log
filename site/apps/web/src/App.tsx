@@ -18,6 +18,8 @@ import { SsoCallbackPage } from './pages/auth/SsoCallbackPage'
 import { ConnectionsPage } from './pages/console/ConnectionsPage'
 import { StartPage } from './pages/console/StartPage'
 import { UsagePage } from './pages/console/UsagePage'
+import { PlatformsPage } from './pages/console/PlatformsPage'
+import { PlatformSchemaPage } from './pages/console/PlatformSchemaPage'
 import { EventsPage } from './pages/console/EventsPage'
 import { ConsolePlaceholderPage } from './pages/console/ConsolePlaceholderPage'
 import { TeamsPage } from './pages/console/TeamsPage'
@@ -118,6 +120,8 @@ export function App() {
             <Route path="/console/accounts" element={<Navigate to="/console/connections" replace />} />
             <Route path="/console/settings" element={<SettingsPage />} />
             <Route path="/console/mcp" element={<McpConsolePage />} />
+            <Route path="/console/platforms" element={<PlatformsPage />} />
+            <Route path="/console/platforms/:platform" element={<PlatformSchemaPage />} />
             <Route path="/console/usage" element={<UsagePage />} />
             <Route path="/console/events" element={<EventsPage />} />
             <Route path="/console/analytics" element={<ConsolePlaceholderPage title="Analytics" subtitle="Private metrics read from the live workspace, shown with their provenance and unavailable while it is offline." />} />

@@ -1,2 +1,3 @@
 export { readConsoleEvents } from './client'
-export type { ConsoleEvent, ConsoleEventPage } from './types'
+export { MODEL_PROVIDERS } from './types'
+export type { ConsoleAction, ConsoleEvent, ConsoleEventPage, ModelProvider } from './types'

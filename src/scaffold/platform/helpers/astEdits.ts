@@ -3,7 +3,8 @@ import ts from "typescript";
 export class AstEditError extends Error {}
 
 function parse(source: string): ts.SourceFile {
-  return ts.createSourceFile("edit.ts", source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+  const react = /<\/[A-Za-z]|\/>/.test(source);
+  return ts.createSourceFile(react ? "edit.tsx" : "edit.ts", source, ts.ScriptTarget.Latest, true, react ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
 }
 
 function unwrap(node: ts.Expression): ts.Expression {

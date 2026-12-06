@@ -1,7 +1,8 @@
 import { spawn } from 'node:child_process'
 import type { ChildProcessWithoutNullStreams } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { modelByKey } from '../../../models/manifest/index'
+import { localRunAttrs, modelByKey } from '../../../models/manifest/index'
+import { timed } from '../../../observability/timing/index'
 import { placeOf } from '../../../models/store/index'
 import { latestRevision } from '../../../indexPass/helpers/train'
 import { MARK_MIN, PROMISE_KINDS, PROMISE_MARK_MIN, PRONOUNS_LISTENER, PRONOUNS_SPEAKER, SCREEN_ASK_MS, SCREEN_BATCH, SCREEN_KINDS, SCREEN_MIN_CHARS, SCREEN_MODEL_KEY, SCREEN_START_MS } from '../types'
@@ -89,6 +90,7 @@ export function gliner2Screener(modelDir: string | null = placeOf(modelByKey(SCR
     model: modelByKey(SCREEN_MODEL_KEY).id,
     async screen(texts) {
       if (!texts.length) return { marks: [], ms: 0 }
+      return timed('inference', async () => {
       await start()
       const asking = child
       if (!asking) throw new ScreenUnavailable('factScreenUnavailable: the fact screen stopped before it was asked')
@@ -104,6 +106,7 @@ export function gliner2Screener(modelDir: string | null = placeOf(modelByKey(SCR
       const answer = JSON.parse(line) as { ok: boolean; error?: string; marks?: ScreenMark[]; ms?: number }
       if (!answer.ok || !answer.marks) throw new ScreenUnavailable(`factScreenUnavailable: ${answer.error ?? 'no marks'}`)
       return { marks: answer.marks, ms: answer.ms ?? 0 }
+      }, localRunAttrs(modelByKey(SCREEN_MODEL_KEY).id))
     },
     stop() {
       retire(child)

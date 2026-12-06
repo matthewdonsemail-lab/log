@@ -1,6 +1,8 @@
 import { join } from 'node:path'
 import { EMOTION_MODEL, EMOTIONS_KEPT } from '../types'
 import type { Emotion, EmotionReader } from '../types'
+import { localRunAttrs } from '../../../models/manifest/index'
+import { timed } from '../../../observability/timing/index'
 
 type Worker = { send(texts: string[]): Promise<Emotion[][]>; stop(): void }
 
@@ -55,7 +57,8 @@ export function localEmotions(model: string = EMOTION_MODEL): EmotionReader & { 
   const read = (async (texts: string[]) => {
     if (!texts.length) return []
     worker ??= startWorker(model)
-    return worker.send(texts)
+    const running = worker
+    return timed('inference', () => running.send(texts), localRunAttrs(model))
   }) as EmotionReader & { stop(): void }
   read.stop = () => {
     worker?.stop()

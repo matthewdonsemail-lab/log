@@ -1,4 +1,4 @@
-export type CredentialInputType = "url" | "password" | "text";
+export type CredentialInputType = "url" | "password" | "text" | "path";
 
 export interface CredentialField {
   id: string;
@@ -8,7 +8,7 @@ export interface CredentialField {
   inputType?: CredentialInputType;
 }
 
-export const CREDENTIAL_PROVIDERS = ["adsPower", "typesafe", "subq", "memelord", "fishAudio", "inworld", "treg", "jina", "assemblyAi", "parallel", "twoCaptcha", "byteful"] as const;
+export const CREDENTIAL_PROVIDERS = ["adsPower", "brave", "camouwolf", "typesafe", "subq", "memelord", "fishAudio", "inworld", "treg", "jina", "assemblyAi", "parallel", "twoCaptcha", "byteful"] as const;
 export type CredentialProvider = (typeof CREDENTIAL_PROVIDERS)[number];
 
 const key = (id: string, label = "API key"): CredentialField => ({ id, label, secret: true });
@@ -19,6 +19,8 @@ export const credentialFields: Readonly<Record<CredentialProvider, readonly Cred
     { id: "ADSPOWER_HOST", label: "Local API URL", secret: false, inputType: "url" },
     { id: "ADSPOWER_API_KEY", label: "API key (optional)", secret: true, required: false },
   ],
+  brave: [{ id: "LOG_BRAVE_PATH", label: "Where Brave is installed", secret: false, inputType: "path" }],
+  camouwolf: [{ id: "LOG_CAMOUWOLF_PATH", label: "Where Camouwolf is installed", secret: false, inputType: "path" }],
   typesafe: [key("JEV_API_KEY")],
   subq: [key("SUBQ_API_KEY")],
   memelord: [key("MEMELORD_API_KEY")],
@@ -34,9 +36,11 @@ export const credentialFields: Readonly<Record<CredentialProvider, readonly Cred
 
 export const CREDENTIAL_MASK = "••••••••••••••••";
 
+export const BROWSER_PATH_PROVIDERS = ["brave", "camouwolf"] as const satisfies readonly CredentialProvider[];
+
 export const DEFAULT_ADSPOWER_HOST = "http://local.adspower.net:50325";
 
-export const CREDENTIAL_ERRORS = ["credentialInputInvalid", "credentialRejected", "credentialRateLimited", "credentialValidationUnavailable", "credentialSaveUnconfirmed", "browserProviderUnavailable"] as const;
+export const CREDENTIAL_ERRORS = ["credentialInputInvalid", "credentialRejected", "credentialRateLimited", "credentialValidationUnavailable", "credentialSaveUnconfirmed", "browserProviderUnavailable", "browserPathNotFound"] as const;
 export type CredentialError = (typeof CREDENTIAL_ERRORS)[number];
 
 export interface CredentialSaveResult {

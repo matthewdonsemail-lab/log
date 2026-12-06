@@ -33,6 +33,7 @@ const ALLOWED: Record<string, { writes: number; kind: Kind }> = {
   'scripts/datasets/buildInterestEffect.ts': { writes: 1, kind: 'dataset' },
   'scripts/datasets/buildReelViewers.ts': { writes: 1, kind: 'dataset' },
   'scripts/directApi/buildFlowMap.ts': { writes: 3, kind: 'repo' },
+  'scripts/schema/fromTreg.ts': { writes: 1, kind: 'repo' },
   'scripts/directApi/liveRead.ts': { writes: 2, kind: 'capture' },
   'scripts/docs/buildDocs.ts': { writes: 1, kind: 'repo' },
   'scripts/docs/releasesTable.ts': { writes: 2, kind: 'repo' },

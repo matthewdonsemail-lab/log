@@ -4,7 +4,7 @@ export type UsageKind = 'platformRead' | 'platformWrite' | 'decision' | 'media' 
 export type UsageTotals = { calls: number; succeeded: number; failed: number; p50Ms: number; p95Ms: number }
 export type UsageBucket = UsageTotals & { start: string }
 export type UsageBreakdown = UsageTotals & { kind: UsageKind }
-export type UsageCall = { id: string; time: number; kind: UsageKind; status: 'succeeded' | 'failed'; durationMs: number }
+export type UsageCall = { id: string; time: number; kind: UsageKind; status: 'succeeded' | 'failed'; durationMs: number; name: string; detail: string | null; platform: string | null; action: { effect: string; fills: string | null } | null }
 
 export type UsageSummary = {
   schemaVersion: 1
@@ -65,7 +65,12 @@ export async function loadUsageSummary(target: ConsoleTarget, days: number, sign
     recentCalls: body.recentCalls.map((item) => {
       const row = record(item)
       if (typeof row.id !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(row.id) || typeof row.kind !== 'string' || !Object.prototype.hasOwnProperty.call(usageKindLabels, row.kind) || (row.status !== 'failed' && row.status !== 'succeeded')) throw new Error('usageResponseInvalid')
-      return { id: row.id, time: number(row.time), kind: row.kind as UsageKind, status: row.status, durationMs: number(row.durationMs) }
+      const text = (value: unknown, most: number) => { if (typeof value !== 'string' || !value || value.length > most || /[<>]/.test(value)) throw new Error('usageResponseInvalid'); return value }
+      const optional = (value: unknown, most: number) => (value === null || value === undefined ? null : text(value, most))
+      const action = row.action === null || row.action === undefined ? null : (() => { const source = record(row.action); return { effect: text(source.effect, 32), fills: optional(source.fills, 128) } })()
+      const platform = optional(row.platform, 32)
+      if (platform !== null && !/^[a-z][a-zA-Z0-9]{1,31}$/.test(platform)) throw new Error('usageResponseInvalid')
+      return { id: row.id, time: number(row.time), kind: row.kind as UsageKind, status: row.status, durationMs: number(row.durationMs), name: row.name === undefined ? usageKindLabels[row.kind as UsageKind] : text(row.name, 160), detail: optional(row.detail, 240), platform, action }
     }),
     kinds: body.kinds.map((item) => {
       const row = record(item)

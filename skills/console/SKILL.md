@@ -15,6 +15,7 @@ One screen per web console nav item, in the same order, each backed by one loade
 |---|---|---|---|
 | Start | `consoleStart` / `log console start` | `/console/start` | `src/console/start` |
 | Connections | `consoleConnections` / `log console connections` | `/console/connections` | `src/console/connections` |
+| Platforms | `consolePlatforms` { platform } / `log console platforms` | `/console/platforms` | `src/console/platforms` |
 | Usage | `consoleUsage` { days: 1, 7 or 30 } | `/console/usage` | `src/console/usage` |
 | Events | `consoleEvents` { kind, status, page, pageSize } | `/console/events` | `src/console/events` |
 | AI clients | `consoleAiClients` { client } | `/console/mcp` | `src/console/aiClients` |

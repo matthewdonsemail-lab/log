@@ -6,12 +6,15 @@ import { commandKey, PLATFORM_LABELS, PLATFORM_SITES, PLATFORMS } from "../../sr
 import { DIRECT_ROUTES } from "../../src/directApi/engine/index.ts";
 import { COMMAND_RULES } from "../../src/mcp/server/helpers/agentRules.ts";
 import { EXTENDERS } from "../../src/storage/platform/helpers/extenders.ts";
+import { missingConsolePieces } from "../../src/scaffold/platform/helpers/console.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const problems: string[] = [];
 const has = (path: string) => existsSync(join(root, path));
 
 for (const platform of PLATFORMS) if (!PLATFORM_SITES[platform]) problems.push(`${platform}: no PLATFORM_SITES entry (its account platform value, hosts, home, proxy and browser)`);
+
+for (const platform of PLATFORMS) for (const piece of missingConsolePieces(root, platform)) problems.push(`${platform}: the console is missing ${piece.piece} (${piece.where})`);
 
 for (const platform of PLATFORMS.filter((p) => p !== PLATFORMS[0])) {
   if (!PLATFORM_LABELS[platform]) problems.push(`${platform}: no PLATFORM_LABELS entry (src/cli/runner/helpers/platforms.ts)`);
@@ -40,4 +43,4 @@ if (problems.length) {
   console.error(`platforms: a platform is only half wired (rule 83; log new platform <name> wires one whole):\n${problems.map((p) => `  - ${p}`).join("\n")}`);
   process.exit(1);
 }
-console.log(`platforms: ${PLATFORMS.join(", ")} are each wired whole (label, site, src, command, engine, routes, rules, docs).`);
+console.log(`platforms: ${PLATFORMS.join(", ")} are each wired whole (label, site, src, command, engine, routes, rules, docs, and the console's card, logo, preview and schema).`);

@@ -18,6 +18,7 @@ import { DESKTOP_BUNDLES, desktopBundle } from "../hermes/desktopBundles.ts";
 import { GENUI_MACHINE_OUT, genuiMachineJson } from "../hermes/genuiMachine.ts";
 import { GENUI_NETWORK_OUT, genuiNetworkJson } from "../hermes/genuiNetwork.ts";
 import { toolFactsOf } from "../../src/useCases/router/client.ts";
+import { eventTypeProblems, eventTypesMarkdown } from "../../src/inbox/eventTypes/index.ts";
 
 const SERVER_TOOLS: Record<string, { name: string; title: string; description: string }> = { [REPORT_TOOL]: reportTool() };
 
@@ -183,6 +184,8 @@ const reference = existsSync(referencePath)
   : "# Reference: every command, MCP tool and hook\n\nGenerated from the code by `bun run docs:build`, so it always matches what `log` does. The README covers why and how to start; this is the full list.\n";
 const fromDocs = (section: string) =>
   section.replace(/\]\((?!https?:|#|\/|\.\.\/)([^)\s]+)\)/g, (_, target: string) => `](${target.startsWith("docs/") ? target.slice(5) : `../${target}`})`);
+problems.push(...eventTypeProblems());
+if (!eventTypeProblems().length) put("docs/eventTypes.md", eventTypesMarkdown());
 put("docs/reference.md", withSurface(reference, fromDocs(renderSurface(entries, flows, all))));
 
 const filesUnder = (dir: string): string[] =>

@@ -44,6 +44,15 @@ export interface LastCheck {
   launchOutcome?: LaunchOutcome;
 }
 
+export interface ConnectionGovernor {
+  requests: number;
+  requestsPerDay: number;
+  writes: number;
+  writesPerDay: number;
+  hourRequests: number;
+  cooldownSeconds: number;
+}
+
 export interface ConnectionAccount {
   id: string;
   name: string;
@@ -57,9 +66,17 @@ export interface ConnectionAccount {
   signIn: SignInKind;
   browser: BrowserDriverName | null;
   lastCheck: LastCheck | null;
+  governor: ConnectionGovernor | null;
 }
 
-export interface BrowserChoice {
+export interface BrowserInstall {
+  installed: boolean | null;
+  version: string | null;
+  location: string | null;
+  note: string | null;
+}
+
+export interface BrowserChoice extends BrowserInstall {
   name: BrowserDriverName;
   label: string;
   logo: string;

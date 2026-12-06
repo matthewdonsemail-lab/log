@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faDiscord, faFacebook, faInstagram, faLinkedin, faRedditAlien, faSlack, faXTwitter } from '@fortawesome/free-brands-svg-icons'
+import { faDiscord, faFacebook, faInstagram, faLinkedin, faRedditAlien, faSlack, faTiktok, faXTwitter, faYoutube } from '@fortawesome/free-brands-svg-icons'
 import type { IconDefinition } from '@fortawesome/fontawesome-svg-core'
 import { faMagnifyingGlass, faPlug, faTableList, faGrip, faRotateRight } from '@fortawesome/free-solid-svg-icons'
 import { Spinner, toast } from '@listeningkit/ui'
@@ -15,6 +15,7 @@ import { ConnectionList, type ConnectionItem } from './ConnectionList'
 import { ConnectionPlatformFilter } from './ConnectionPlatformFilter'
 import { PlatformSignInDialog } from './PlatformSignInDialog'
 import { PlatformConnectionTongue } from './PlatformConnectionTongue'
+import { faFiverr } from '@/lib/brandIcons'
 import { BrowserCheckDialog } from './BrowserCheckDialog'
 import { checkConnection, loadConnections, moveConnectionBrowser, openSignInLink, saveConnectionKeys, setConnectionBrowser, type LocalConnections } from './connectionsData'
 import { targetKey } from './consoleClient'
@@ -30,6 +31,9 @@ const PLATFORMS: Platform[] = [
   { service: 'reddit', label: 'Reddit', icon: faRedditAlien, summary: 'Read subreddits and posts, reply, vote and post from the account.' },
   { service: 'facebook', label: 'Facebook', icon: faFacebook, summary: 'Groups, Marketplace and the seller inbox, in the account’s own browser.' },
   { service: 'linkedin', label: 'LinkedIn', icon: faLinkedin, summary: 'Read the account’s LinkedIn session and keep its cookies.' },
+  { service: 'tiktok', label: 'TikTok', icon: faTiktok, summary: 'Post and delete videos, search and read stats from the account.' },
+  { service: 'youtube', label: 'YouTube', icon: faYoutube, summary: 'Publish and delete videos from the account’s channel.' },
+  { service: 'fiverr', label: 'Fiverr', icon: faFiverr, summary: 'Keep the account’s Fiverr session and check it.' },
 ]
 
 type ExtensionProvider = { key: string; label: string; logo: string; meta: string; category: string }
@@ -48,6 +52,10 @@ const EXTENSION_PROVIDERS: ExtensionProvider[] = [
   { key: 'byteful', label: 'Byteful', logo: '/logos/byteful.svg', meta: 'Proxies', category: 'Infrastructure' },
   { key: 'treg', label: 'treg', logo: '/logos/treg.png', meta: 'API key and balance', category: 'Data' },
 ]
+
+function installText(browser: { installed: boolean | null; version: string | null }): string {
+  return browser.installed ? `Installed${browser.version ? ` ${browser.version}` : ''}` : browser.installed === false ? 'Not installed here' : "Can't tell"
+}
 
 const EXTENSION_GROUPS = ['Browser', 'System One & decision models', 'Media', 'AI generation', 'Data', 'Infrastructure'] as const
 type View = 'table' | 'cards'
@@ -150,7 +158,7 @@ export function ConnectionsPage() {
     const hasBrowser = account.platform !== 'twitter'
     const checkNote = status === 'Cooling down' && launch?.retryAt ? `Available at ${new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit', timeZoneName: 'short' }).format(new Date(launch.retryAt))}` : !browserCheckRequired && account.lastCheck?.state === 'unknown' ? 'The last check got no answer' : null
     return {
-      id: account.id, name: account.name, subtitle: platform?.label ?? account.platform, status, tone,
+      governor: account.governor, id: account.id, name: account.name, subtitle: platform?.label ?? account.platform, status, tone,
       icon: <FontAwesomeIcon icon={platform?.icon ?? faPlug} className="size-7" />,
       browser: hasBrowser ? { value: account.browser, options: browserOptions, disabled: !running || pickingId !== null, onChange: (browser: string) => void pickBrowser(account.id, browser), onMove: (browser: string) => void moveBrowser(account.id, browser) } : undefined,
       homeCountry: account.homeCountry, proxyProvider: account.proxyProvider, checkedAt: browserVerified ? account.lastCheck!.checkedAt : account.checkedAt, checkNote,
@@ -213,22 +221,21 @@ export function ConnectionsPage() {
         </div>
       </article>)}</div> : <p className="p-10 text-center text-sm text-slate-600">No platform matches “{platformQuery.trim()}”.</p>}
     </section>
-    {browserOptions.length ? <section aria-label="Browsers" className="mt-10">
-      <div className="mb-4 flex items-center gap-3"><h2 className="shrink-0 text-base font-bold tracking-tight">Browsers</h2><span aria-hidden="true" className="h-px flex-1 bg-slate-300" /><em className="shrink-0 text-xs font-semibold not-italic text-slate-500">{browserOptions.length}</em></div>
-      <div className="grid gap-3 sm:grid-cols-3">{browserOptions.map((browser) => <div key={browser.name} data-browser-entry={browser.name} className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3"><span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-slate-100 bg-white p-1.5">{browser.logo ? <img src={browser.logo} alt="" className="size-full object-contain" /> : null}</span><span className="min-w-0 flex-1"><span className="block truncate text-sm font-bold text-slate-900">{browser.label}</span><span className="block text-sm text-slate-500">{browser.isDefault ? 'Default · ' : ''}{connected.filter((account) => account.browser === browser.name).length} account(s)</span></span></div>)}</div>
-    </section> : null}
     <section className="mt-10">
       {connections.data ? <p className="mb-4 text-sm font-semibold text-slate-600">{connections.data.extensions.filter((extension) => extension.state === 'configured').length} extensions configured {where}</p> : null}
-      <div className="mb-4 flex items-center gap-3"><h2 className="shrink-0 text-base font-bold tracking-tight">Extensions</h2><span aria-hidden="true" className="h-px flex-1 bg-slate-300" /><em className="shrink-0 text-xs font-semibold not-italic text-slate-500">{EXTENSION_PROVIDERS.length}</em></div>
+      <div className="mb-4 flex items-center gap-3"><h2 className="shrink-0 text-base font-bold tracking-tight">Extensions</h2><span aria-hidden="true" className="h-px flex-1 bg-slate-300" /><em className="shrink-0 text-xs font-semibold not-italic text-slate-500">{EXTENSION_PROVIDERS.length + browserOptions.filter((browser) => !EXTENSION_PROVIDERS.some((provider) => provider.key === browser.name)).length}</em></div>
       {EXTENSION_GROUPS.map((category) => {
-        const providers = EXTENSION_PROVIDERS.filter((provider) => provider.category === category).sort((left, right) => Number(extensionStates.get(right.key) === 'configured') - Number(extensionStates.get(left.key) === 'configured'))
-        return <div key={category}><SectionHeading quiet title={category} count={providers.length} /><div className="grid gap-3 sm:grid-cols-2">{providers.map((provider) => <div key={provider.key} className="relative flex items-center gap-3 rounded-2xl px-4 py-3 text-white shadow-[0_6px_0_#1A5FC8]" style={{ background: 'radial-gradient(at 50% 0%, #4FA6FF 0%, #2A8CFF 55%, #1F78F0 100%)' }}>
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-white p-1.5"><img src={provider.logo} alt="" className="size-full object-contain" /></span><span className="min-w-0 flex-1"><span className="block truncate text-sm font-bold">{provider.label}</span><span className="block text-sm font-medium text-white/90">{extensionStates.get(provider.key) === 'configured' ? (provider.key === 'adsPower' ? 'Configured' : 'Key saved') : extensionStates.get(provider.key) === 'unavailable' ? 'Configuration unavailable' : provider.key === 'adsPower' ? 'Not configured' : provider.meta}</span></span><button type="button" disabled={!running} onClick={() => setKeyDialog({ open: true, provider })} className="relative h-8 shrink-0 rounded-lg bg-white px-3 text-xs font-bold text-[#0D2A4C] shadow-[0_3px_0_#1A5FC8] transition-transform active:not-disabled:translate-y-px disabled:bg-white disabled:text-[#0D2A4C]/60" title={running ? `Add a key for ${provider.label}` : 'Connect a workspace first'}>{extensionStates.get(provider.key) === 'configured' ? (provider.key === 'adsPower' ? 'Manage' : 'Manage key') : (provider.key === 'adsPower' ? 'Configure' : 'Add key')}</button>
-        </div>)}</div></div>
+        const providers = EXTENSION_PROVIDERS.filter((provider) => provider.category === category).sort((left, right) => category === 'Browser' ? browserOptions.findIndex((browser) => browser.name === left.key) - browserOptions.findIndex((browser) => browser.name === right.key) : Number(extensionStates.get(right.key) === 'configured') - Number(extensionStates.get(left.key) === 'configured'))
+        const browsers = category === 'Browser' ? browserOptions.filter((browser) => !providers.some((provider) => provider.key === browser.name)) : []
+        return <div key={category}><SectionHeading quiet title={category} count={providers.length + browsers.length} /><div className="grid gap-3 sm:grid-cols-2">{browsers.map((browser) => <div key={browser.name} data-browser-entry={browser.name} data-browser-installed={String(browser.installed)} title={browser.location ?? browser.note ?? undefined} className="relative flex items-center gap-3 rounded-2xl px-4 py-3 text-white shadow-[0_6px_0_#1A5FC8]" style={{ background: 'radial-gradient(at 50% 0%, #4FA6FF 0%, #2A8CFF 55%, #1F78F0 100%)' }}>
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-white p-1.5">{browser.logo ? <img src={browser.logo} alt="" className="size-full object-contain" /> : null}</span><span className="min-w-0 flex-1"><span className="block truncate text-sm font-bold">{browser.label}{browser.isDefault ? <span className="ml-1.5 font-medium text-white/80">Default</span> : null}</span><span className="block truncate text-sm font-medium text-white/90">{installText(browser)} · {connected.filter((account) => account.browser === browser.name).length} account(s)</span></span><button type="button" onClick={() => setKeyDialog({ open: true, provider: { key: browser.name, label: browser.label, logo: browser.logo ?? '', meta: 'Browser' } })} className="relative h-8 shrink-0 rounded-lg bg-white px-3 text-xs font-bold text-[#0D2A4C] shadow-[0_3px_0_#1A5FC8] transition-transform active:translate-y-px" title={`Manage ${browser.label}`}>Manage</button>
+        </div>)}{providers.map((provider) => { const browser = browserOptions.find((option) => option.name === provider.key); return <div key={provider.key} data-browser-entry={browser ? browser.name : undefined} data-browser-installed={browser ? String(browser.installed) : undefined} title={browser ? browser.location ?? browser.note ?? undefined : undefined} className="relative flex items-center gap-3 rounded-2xl px-4 py-3 text-white shadow-[0_6px_0_#1A5FC8]" style={{ background: 'radial-gradient(at 50% 0%, #4FA6FF 0%, #2A8CFF 55%, #1F78F0 100%)' }}>
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-white p-1.5"><img src={provider.logo} alt="" className="size-full object-contain" /></span><span className="min-w-0 flex-1"><span className="block truncate text-sm font-bold">{provider.label}</span><span className="block truncate text-sm font-medium text-white/90">{browser && provider.key !== 'adsPower' ? `${installText(browser)} · ${connected.filter((account) => account.browser === browser.name).length} account(s)` : <>{extensionStates.get(provider.key) === 'configured' ? (provider.key === 'adsPower' ? 'Configured' : 'Key saved') : extensionStates.get(provider.key) === 'unavailable' ? 'Configuration unavailable' : provider.key === 'adsPower' ? 'Not configured' : provider.meta}{browser ? ` · ${installText(browser)}` : ''}</>}</span></span><button type="button" disabled={!running} onClick={() => setKeyDialog({ open: true, provider })} className="relative h-8 shrink-0 rounded-lg bg-white px-3 text-xs font-bold text-[#0D2A4C] shadow-[0_3px_0_#1A5FC8] transition-transform active:not-disabled:translate-y-px disabled:bg-white disabled:text-[#0D2A4C]/60" title={running ? (browser ? `Manage ${provider.label}` : `Add a key for ${provider.label}`) : 'Connect a workspace first'}>{browser && provider.key !== 'adsPower' ? 'Manage' : extensionStates.get(provider.key) === 'configured' ? (provider.key === 'adsPower' ? 'Manage' : 'Manage key') : (provider.key === 'adsPower' ? 'Configure' : 'Add key')}</button>
+        </div> })}</div></div>
       })}
     </section>
     {browserCheckAccount && target ? <BrowserCheckDialog key={browserCheckAccount.id} account={browserCheckAccount} target={target} autoSignIn={browserCheck?.autoSignIn === true} onClose={() => { closeBrowserCheck(); void connections.refetch() }} onResolved={() => { closeBrowserCheck(); void connections.refetch() }} onConfigureProvider={() => { closeBrowserCheck(); setKeyDialog({ open: true, provider: EXTENSION_PROVIDERS.find((item) => item.key === 'adsPower')! }) }} /> : null}
     {signInPlatform ? <PlatformSignInDialog key={signInPlatform.service} platform={signInPlatform} target={target} accounts={connected} onClose={() => setSignInPlatform(null)} onSignedIn={(answer) => { keep(answer.connections); setSignInPlatform(null); if (answer.next === 'browserCheck') openBrowserCheck(answer.accountId, true) }} /> : null}
-    <AddKeyDialog open={keyDialog.open} provider={keyDialog.provider} providers={EXTENSION_PROVIDERS} credentials={connections.data?.extensions ?? []} target={target} onSave={running && target ? async (provider, values) => { keep(await saveConnectionKeys(target, provider, values)) } : undefined} onClose={() => setKeyDialog({ open: false, provider: null })} />
+    <AddKeyDialog open={keyDialog.open} provider={keyDialog.provider} providers={EXTENSION_PROVIDERS} credentials={connections.data?.extensions ?? []} browsers={browserOptions} target={target} onSave={running && target ? async (provider, values) => { keep(await saveConnectionKeys(target, provider, values)) } : undefined} onClose={() => setKeyDialog({ open: false, provider: null })} />
   </ConsoleLayout>
 }

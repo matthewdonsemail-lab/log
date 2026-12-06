@@ -46,6 +46,7 @@ STATUS = {
     "signInRouteUnavailable": 409,
     "sessionSaveUnconfirmed": 503,
     "usageRangeInvalid": 400,
+    "consolePlatformInvalid": 400,
     "browserMissing": 404,
     "browserViewerUnavailable": 503,
     "browserGenerationChanged": 409,

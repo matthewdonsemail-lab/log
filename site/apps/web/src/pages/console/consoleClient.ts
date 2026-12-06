@@ -15,6 +15,7 @@ export const CONSOLE_MESSAGES: Record<string, string> = {
   credentialValidationUnavailable: 'The provider could not confirm this key. Your saved key has not changed.',
   credentialSaveUnconfirmed: 'The saved settings did not match your changes. Your changes are still here.',
   browserProviderUnavailable: 'AdsPower did not answer at that URL. Open AdsPower and check its Local API.',
+  browserPathNotFound: 'No browser is at that path. Give the full path to its program file.',
   accountNotFound: 'That account is not in your workspace any more. Refresh and try again.',
   accountCheckBusy: 'Another account check is running. Try again when it finishes.',
   accountCheckStopped: 'Resolve the recorded stop in log before checking again.',
@@ -27,6 +28,7 @@ export const CONSOLE_MESSAGES: Record<string, string> = {
   signInRouteUnavailable: 'This platform does not sign in that way.',
   sessionSaveUnconfirmed: 'The browser closed, but saving its session was not confirmed. The stored session was left as it was.',
   usageRangeInvalid: 'Pick 1, 7 or 30 days.',
+  consolePlatformInvalid: 'That platform is not one log has.',
 }
 
 export function consoleError(status: number, code: string): ControlError {

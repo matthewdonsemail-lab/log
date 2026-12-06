@@ -1,9 +1,10 @@
 import { loadConsoleAiClients } from "../../aiClients/index.ts";
 import { loadConsoleConnections } from "../../connections/index.ts";
-import { EVENT_STATUSES, loadConsoleEvents, MAX_PAGE_SIZE } from "../../events/index.ts";
-import type { EventStatus } from "../../events/index.ts";
+import { EVENT_BY, EVENT_STATUSES, loadConsoleEvents, MAX_PAGE_SIZE } from "../../events/index.ts";
+import type { EventBy, EventStatus } from "../../events/index.ts";
 import { CONSOLE_SCREENS } from "../../screens/index.ts";
 import type { ConsoleDomain } from "../../screens/index.ts";
+import { loadConsolePlatforms } from "../../platforms/index.ts";
 import { loadConsoleSettings } from "../../settings/index.ts";
 import { loadConsoleStart } from "../../start/index.ts";
 import { loadConsoleUsage, usageDaysOf } from "../../usage/index.ts";
@@ -11,6 +12,12 @@ import { consoleErrorCode, CONSOLE_ERROR_STATUS, CONSOLE_MUTATIONS, runConsoleOp
 import type { ConsoleOperationDeps } from "../../operations/index.ts";
 
 export class ConsoleInputError extends Error {}
+
+function byOf(value: string | null): EventBy | undefined {
+  if (value === null || value === "") return undefined;
+  if (!(EVENT_BY as readonly string[]).includes(value)) throw new ConsoleInputError("consoleEventByInvalid");
+  return value as EventBy;
+}
 
 function statusOf(value: string | null): EventStatus | undefined {
   if (value === null || value === "" || value === "all") return undefined;
@@ -21,12 +28,13 @@ function statusOf(value: string | null): EventStatus | undefined {
 export const CONSOLE_API: Readonly<Record<ConsoleDomain, (query: URLSearchParams, port: number) => unknown>> = {
   start: () => loadConsoleStart(),
   connections: (query) => loadConsoleConnections({ platform: query.get("platform") ?? undefined }),
+  platforms: (query) => loadConsolePlatforms({ platform: query.get("platform") ?? undefined }),
   usage: (query) => {
     const days = usageDaysOf(query.get("days") ?? "7");
     if (!days) throw new ConsoleInputError("usageRangeInvalid");
     return loadConsoleUsage(days, Date.now(), true);
   },
-  events: (query) => loadConsoleEvents({ kind: query.get("kind") ?? undefined, status: statusOf(query.get("status")), page: Number(query.get("page") ?? 0) || 0, pageSize: Number(query.get("pageSize") ?? MAX_PAGE_SIZE) || MAX_PAGE_SIZE }),
+  events: (query) => loadConsoleEvents({ kind: query.get("kind") ?? undefined, status: statusOf(query.get("status")), by: byOf(query.get("by")), platform: query.get("platform") ?? undefined, page: Number(query.get("page") ?? 0) || 0, pageSize: Number(query.get("pageSize") ?? MAX_PAGE_SIZE) || MAX_PAGE_SIZE }),
   aiClients: (query) => loadConsoleAiClients({ client: query.get("client") ?? undefined }),
   settings: (_query, port) => loadConsoleSettings(port),
 };

@@ -281,6 +281,35 @@
     ],
     "action": "Give --limit as a whole number inside the range the refusal names, or leave it out for the default."
   },
+  "schemaMissing": {
+    "layer": "tool",
+    "meaning": "A platform has no src/<platform>/schema.yaml, so log can't say what it can do or read there.",
+    "retryable": false,
+    "raisedIn": [
+      "platformKit/schema",
+      "cli/platform"
+    ],
+    "action": "Run bun scripts/schema/fromTreg.ts --treg <a treg checkout> to write it, then try again."
+  },
+  "schemaInvalid": {
+    "layer": "tool",
+    "meaning": "A platform's schema.yaml has a key, type or name the loader doesn't accept (the refusal lists each one).",
+    "retryable": false,
+    "raisedIn": [
+      "platformKit/schema",
+      "cli/platform"
+    ],
+    "action": "Fix what the refusal lists: actions by hand, the treg part by running bun scripts/schema/fromTreg.ts again."
+  },
+  "schemaThingUnknown": {
+    "layer": "tool",
+    "meaning": "The --thing given isn't one the platform's schema.yaml has (the refusal lists the ones it has).",
+    "retryable": false,
+    "raisedIn": [
+      "cli/platform"
+    ],
+    "action": "Give one of the things the refusal lists, or leave --thing out to see the whole platform."
+  },
   "updateBusy": {
     "layer": "tool",
     "meaning": "log update was asked to apply while a send or a job was still running, and it did not settle in time.",
@@ -3443,6 +3472,15 @@
       "storage/secrets"
     ],
     "action": "Save that secret again (its cookies save, credentials save or localAccount login); nothing was read from it."
+  },
+  "browserPathNotFound": {
+    "layer": "tool",
+    "meaning": "No browser program is at the path given for Brave or Camouwolf. Nothing was saved.",
+    "retryable": false,
+    "raisedIn": [
+      "auth/credentials"
+    ],
+    "action": "Give the full path to the browser's program file on this machine, then save it again."
   },
   "browserProviderUnavailable": {
     "layer": "adsPower",

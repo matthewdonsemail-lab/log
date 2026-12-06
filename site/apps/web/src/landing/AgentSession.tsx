@@ -12,6 +12,7 @@ import {
 } from '@fortawesome/free-solid-svg-icons'
 import { LOG_REPO_URL, RepoLink } from './RepoLink'
 import { BrandMark } from './BrandMark'
+import { GET_LOG_CARD_CLASS, GET_LOG_CARD_STYLE, GetLogCardContent } from './GetLogCard'
 import { SESSION, type SessionEvent } from './agentSessionScript'
 import { DownArrow } from './VideoCarousel'
 import { AgentToolCall } from '../components/ai-elements/agentToolCall'
@@ -433,18 +434,10 @@ export function AgentSession({
             <RepoLink
               key={item.command}
               href={LOG_REPO_URL}
-              className="mx-auto flex w-full max-w-3xl items-center gap-4 overflow-hidden rounded-3xl px-6 py-6 text-left text-white shadow-xl outline outline-1 outline-neutral-300 transition-all hover:scale-[1.01] hover:brightness-105 sm:gap-6 sm:px-8 sm:py-7 md:gap-8 md:rounded-[40px] md:px-10 md:py-8"
-              style={{ backgroundImage: 'linear-gradient(180deg, #117EFF -12.71%, #1E88FF 44.69%, #5EA7FF 102.1%)', boxShadow: 'inset 0 2px 30px #5EA7FF' }}
+              className={GET_LOG_CARD_CLASS}
+              style={GET_LOG_CARD_STYLE}
             >
-              <span className="pointer-events-none grid size-14 shrink-0 place-items-center opacity-95 sm:size-16 md:size-24">
-                {item.mark ? <BrandMark id={item.mark} className="!size-full text-white" /> : <img src={harness!.logo} alt="" className="size-full object-contain brightness-0 invert" />}
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-sm font-bold leading-snug text-white/90 sm:text-base md:text-xl">Get log for {item.agent}</span>
-                <span className="mt-1.5 block text-xl font-black leading-tight sm:mt-2 sm:text-2xl md:text-3xl">
-                  Run your {platformLabel ?? 'social media'} marketing from {item.agent}
-                </span>
-              </span>
+              <GetLogCardContent agent={item.agent} platformLabel={platformLabel} logo={item.mark ? <BrandMark id={item.mark} className="!size-full text-white" /> : <img src={harness!.logo} alt="" className="size-full object-contain brightness-0 invert" />} />
             </RepoLink>
           ))}
         </div>

@@ -79,7 +79,8 @@ describe("the console browser check on the runtime", () => {
     live = view("ready");
     const verified = (await runConsoleOperation("browserAction", { accountId: seller, action: "verify" }, { callTool })) as { view: BrowserCheckView };
     expect(verified.view).toMatchObject({ phase: "verified", canComplete: true });
-    await expect(runConsoleOperation("browserSaveState", { accountId: seller, revision: "d".repeat(64) }, { callTool })).rejects.toThrow("browserStateChanged");
+    await expect(runConsoleOperation("browserSaveState", { accountId: seller, generation: "c".repeat(32) }, { callTool })).rejects.toThrow("browserGenerationChanged");
+    live = view("ready", "e".repeat(64));
     const saved = (await runConsoleOperation("browserSaveState", { accountId: seller }, { callTool })) as { connections: { accounts: { id: string; lastCheck: { state: string } | null }[] } };
     expect(saved.connections.accounts.find((account) => account.id === seller)?.lastCheck?.state).toBe("signedIn");
     await runConsoleOperation("browserClose", { accountId: seller }, { callTool });

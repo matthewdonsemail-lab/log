@@ -5,6 +5,8 @@ import { fileURLToPath } from 'node:url'
 import type { ModelAsk, ModelScorer } from './types'
 import { ASK_TIMEOUT_MS, MODEL_CHANNEL, MODEL_MIN_CHARS, START_GRACE_MS } from './types'
 import { logHome } from '../../config/logHome/index'
+import { localRunAttrs, modelByKey } from '../../models/manifest/index'
+import { timedSync } from '../../observability/timing/index'
 
 export const ASK_PATH = fileURLToPath(new URL('../../../python/judge/ask.py', import.meta.url))
 export const SERVER_PATH = fileURLToPath(new URL('../../../python/judge/server.py', import.meta.url))
@@ -54,8 +56,12 @@ export const modelScores: ModelScorer = (texts) => {
   const wanted = texts.map((t) => t.trim().length >= MODEL_MIN_CHARS)
   const asked = texts.filter((_, i) => wanted[i])
   if (!asked.length) return texts.map(() => 0)
-  const run = spawnSync(python(), [ASK_PATH], { input: JSON.stringify({ texts: asked, channels: asked.map(() => MODEL_CHANNEL) }), encoding: 'utf8', timeout: ASK_TIMEOUT_MS, windowsHide: true })
-  const answer = parseAsk(run.stdout ?? '')
+  const answer = timedSync('inference', (span) => {
+    const run = spawnSync(python(), [ASK_PATH], { input: JSON.stringify({ texts: asked, channels: asked.map(() => MODEL_CHANNEL) }), encoding: 'utf8', timeout: ASK_TIMEOUT_MS, windowsHide: true })
+    const parsed = parseAsk(run.stdout ?? '')
+    span.attrs.answered = Boolean(parsed.ok && parsed.scores && parsed.scores.length === asked.length)
+    return parsed
+  }, localRunAttrs(modelByKey('judge').id))
   if (!answer.ok || !answer.scores || answer.scores.length !== asked.length) {
     if (answer.down) startJudgeServer()
     return null

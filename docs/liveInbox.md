@@ -79,3 +79,4 @@ Specs: `docs/specs/agentHooks.md` (REQ-HOOKS-12 to 16). Code: `src/inbox/store`,
 ## Related
 
 - Up: [How log works](howItWorks.md) · [log's README](../README.md)
+- Across: [Event types: what each event in the journal means](eventTypes.md)

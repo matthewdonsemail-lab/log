@@ -33,7 +33,7 @@ describe("the syntax-tree edits", () => {
 
 function copyOfRepo(): string {
   const root = mkdtempSync(join(tmpdir(), "newPlatform"));
-  for (const path of ["src/cli/runner/helpers/platforms.ts", "src/cli/runner/index.ts", "src/cli/runner/client.ts", "src/cli/runner/helpers/commandIndex.ts", "src/cli/runner/types.ts", "src/directApi/engine/client.ts", "src/mcp/server/helpers/agentRules.ts", "src/mcp/server/helpers/guides.ts", "src/storage/platform/helpers/extenders.ts"]) {
+  for (const path of ["src/cli/runner/helpers/platforms.ts", "src/cli/runner/index.ts", "src/cli/runner/client.ts", "src/cli/runner/helpers/commandIndex.ts", "src/cli/runner/types.ts", "src/directApi/engine/client.ts", "src/mcp/server/helpers/agentRules.ts", "src/mcp/server/helpers/guides.ts", "src/storage/platform/helpers/extenders.ts", "site/apps/web/src/pages/console/ConnectionsPage.tsx", "site/apps/web/src/pages/console/EventLogo.tsx", "site/apps/web/src/landing/PlatformDemos.tsx", "site/apps/web/src/lib/brandIcons.ts"]) {
     mkdirSync(dirname(join(root, path)), { recursive: true });
     cpSync(join(REPO, path), join(root, path));
   }
@@ -61,6 +61,8 @@ describe("log new platform", () => {
     for (const file of [`src/${PROBE}/account/session/client.ts`, `src/cli/${PROBE}/index.ts`, `src/cli/${PROBE}/${PROBE}.test.ts`, `python/${PROBE}Api/engine.py`, `python/${PROBE}Api/__init__.py`, `docs/platforms/${PROBE}/README.md`]) expect(existsSync(join(root, file))).toBe(true);
     expect(read(`src/${PROBE}/account/session/client.ts`)).toContain("sessionCookies: ['probe_session']");
     expect(read("src/storage/platform/helpers/extenders.ts")).toContain(`${PROBE}: makeExtender({ platform: '${PROBE}', chatKind: () => 'dm' })`);
+    expect(read("site/apps/web/src/pages/console/ConnectionsPage.tsx")).toContain(`{ service: '${PROBE}', label: 'ScaffoldProbe', icon: faPlug,`);
+    expect(read("site/apps/web/src/landing/PlatformDemos.tsx")).toContain(`${PROBE}: sessionCheckDemo({ label: 'ScaffoldProbe',`);
   }, SCANS_REPO_MS);
 
   test("a new platform gets its spec and anchors, and every anchor is proved by the syntax tree on what was written", async () => {

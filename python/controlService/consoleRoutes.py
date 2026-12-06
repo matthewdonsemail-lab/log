@@ -33,6 +33,7 @@ RUNTIME_ERRORS = {
     "signInRouteUnavailable",
     "sessionSaveUnconfirmed",
     "usageRangeInvalid",
+    "consolePlatformInvalid",
     "browserMissing",
     "browserViewerUnavailable",
     "browserGenerationChanged",
@@ -121,6 +122,10 @@ def console_router(settings: Settings, engine: Engine, dispatcher: Dispatcher) -
     @router.get("/teams/{teamId}/console/connections")
     async def connections(teamId: str, request: Request, response: Response):
         return await relay(request, response, teamId, "connectionsList", {}, False)
+
+    @router.get("/teams/{teamId}/console/platforms")
+    async def platforms(teamId: str, request: Request, response: Response, platform: str | None = Query(default=None, pattern=r"^[A-Za-z]{1,32}$")):
+        return await relay(request, response, teamId, "platformsList", {"platform": platform} if platform else {}, False)
 
     @router.get("/teams/{teamId}/console/usage")
     async def usage(teamId: str, request: Request, response: Response, days: int = Query(default=30, ge=1, le=30)):

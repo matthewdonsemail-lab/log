@@ -24,7 +24,7 @@ import { ownerDrivenOf } from "../../browser/viewer/inputMode.ts";
 export const INSPECT_USAGE = [
   "Usage: log inspect start --account <accountName> [--goal <text>] [--url <the platform's own page>] [--now] [--noIdleMouse] [--detach] [--window <w>] [--ownerDriven]   (one session per account; --detach runs it as its own process, returning once it is open)",
   "       log inspect map [<runDir>] [--all]  (the recorded steps as states and transitions: flow.md, machine.json; default the latest run; --all collates every run)",
-  "       log inspect do <goto <url>|snapshot|back|wait [s]|click <ref>|clickEach <refs>|type <ref> <text>|press <key>|upload <ref> <file>|highlight <role> <name>|solve|signIn|code|pin|stop> [--live] [--goal <text>] [--timeout <s>] [--json] [--account <accountName>]   (--account picks among open sessions; every step's API calls are read, and SubQ reads a step no known state names against the goal, rule 73)",
+  "       log inspect do <goto <url>|snapshot|back|wait [s]|click <ref>|clickEach <refs>|type <ref> <text>|press <key>|upload <ref> <file>|highlight <role> <name>|solve|signIn|code|pin|stop> [--live] [--goal <text>] [--timeout <s>] [--quick] [--json] [--account <accountName>]   (--quick returns once the step ran, with no wait for the page to go quiet and the reading left for later; --account picks among open sessions; every step's API calls are read, and SubQ reads a step no known state names against the goal, rule 73)",
   "       log inspect read <stepFolder> --account <accountName> [--goal <text>] [--json]   (read a recorded step again: its internal API calls, the page and the earlier steps, by SubQ when no known state names it)",
   "       log inspect goal [--set <text>] [--account <accountName>] [--json]   (the session's goal, whether a step's reading says it is reached, and its P.E.E. findings: what went wrong, the evidence, why, and how it was fixed; rule 73)",
   "       log inspect finding --step <step> --point <text> --explain <text> [--evidence <text>] [--account <accountName>]   (a step that went wrong: Point, the issue in one sentence; Evidence, quoted from the step's reading, plus your own; Explain, why the evidence shows it and what caused it)",
@@ -115,6 +115,7 @@ export const INSPECT_INPUT: CommandInput = {
         { name: "goal", kind: "string", description: "What this step is for, if not the session's goal (rule 74)" },
         { name: "timeout", kind: "integer", min: 5, max: 900, description: "Seconds to wait for the step, 5 to 900 (default 120)" },
         { name: "account", kind: "string", description: "Picks the session when more than one is open" },
+        { name: "quick", kind: "boolean", description: "Return once the step ran: no wait for the page to go quiet, rea and the reading finish later from the recorded step" },
         JSON_FLAG,
       ],
       counts: [1, 2, 3].map((min) => ({ name: "values", min, when: { name: "action", values: INSPECT_ACTIONS.filter((a) => ARITY[a] === min) } })),
@@ -274,11 +275,12 @@ export const inspectCommand: Command = {
         return { code: 1, stderr: `log inspect: ${open.length} sessions are open (${open.map((s) => s.account).join(", ")}): add --account <name>` };
       }
       const timeout = numberOf(parsed, "timeout") ?? 120;
-      const reply = await context.sendInspect(current, action.action, action.args, timeout * 1000, undefined, { findMs: AGENT_FIND_MS });
+      const quick = parsed.flags["quick"] === true;
+      const reply = await context.sendInspect(current, action.action, action.args, timeout * 1000, undefined, { findMs: AGENT_FIND_MS, ...(quick ? { reaLater: true, quietMs: 0, settleMaxMs: 1 } : {}) });
       if (!reply) return { code: 1, stderr: `log inspect: no reply from the session in ${timeout} s (is it still open? ${current.runDir})` };
       const goal = typeof parsed.flags["goal"] === "string" ? parsed.flags["goal"] : current.goal ?? null;
       const since = typeof parsed.flags["goal"] === "string" ? stepBefore(current.runDir, reply.folder ? basename(reply.folder) : null) : current.goalSince ?? null;
-      const read = reply.stopped ? null : await readInspectStep(context, current.account, reply.folder ?? null, goal, since);
+      const read = reply.stopped || quick ? null : await readInspectStep(context, current.account, reply.folder ?? null, goal, since);
       if (parsed.flags["json"]) return { code: reply.ok === false ? 1 : 0, stdout: JSON.stringify({ ...reply, reading: read?.reading ?? null }, null, 2) };
       const rendered = renderInspectStep(reply);
       return { code: reply.ok === false ? 1 : 0, stdout: read ? `${read.text}\n\n${rendered}` : rendered };

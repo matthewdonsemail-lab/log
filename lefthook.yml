@@ -72,6 +72,11 @@ pre-commit:
         - "docs/platforms/**"
         - "docs/*Platform.md"
 
+    - name: platformSchemas
+      run: bun run check:platformSchemas
+      glob:
+        - *code
+
     - name: agnostic
       run: bun scripts/checks/cachedCheck.ts check:agnostic
       glob: &surface
@@ -188,6 +193,11 @@ post-commit:
   commands:
     commitLog:
       run: node scripts/commitLog/commitLog.mjs --committed
+
+post-merge:
+  commands:
+    worktrees:
+      run: bun scripts/git/pruneWorktrees.ts --apply --quiet
 
 pre-push:
   jobs:

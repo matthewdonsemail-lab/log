@@ -1,10 +1,18 @@
-import { GITHUB_ENDPOINT, HF_ENDPOINT, LOCAL_MODELS } from './types'
+import { GITHUB_ENDPOINT, HF_ENDPOINT, LOCAL_MODELS, LOCAL_PROVIDER } from './types'
 import type { LocalModel, ModelFile, ModelKey, ReleaseTarget } from './types'
 
 export function modelByKey(key: ModelKey, models: readonly LocalModel[] = LOCAL_MODELS): LocalModel {
   const found = models.find((m) => m.key === key)
   if (!found) throw new Error(`no local model ${key} in the models manifest`)
   return found
+}
+
+export function localRunAttrs(model: string): { provider: typeof LOCAL_PROVIDER; model: string } {
+  return { provider: LOCAL_PROVIDER, model }
+}
+
+export function localModelOf(id: string, models: readonly LocalModel[] = LOCAL_MODELS): LocalModel | null {
+  return models.find((m) => m.id === id) ?? null
 }
 
 export function revisionOf(id: string, models: readonly LocalModel[] = LOCAL_MODELS): string {
