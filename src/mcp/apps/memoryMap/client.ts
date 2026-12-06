@@ -48,7 +48,7 @@ export interface MemoryMapDeps {
   read: (ask: { query: string | null; limit: number | null }) => MemoryMap;
   thread: (ask: PersonThreadAsk) => PersonThread | null;
   kit: () => string | null;
-  serve: (dist: string, feed: KitFeed) => string;
+  serve: (dist: string, feed: Partial<KitFeed>) => string;
   avatar: (hash: string) => Uint8Array | null;
 }
 
@@ -100,7 +100,7 @@ export function memoryMapSummary(map: MemoryMap, grouping: MemoryMapGrouping): R
 let kept: { key: string; at: number; map: unknown } | null = null;
 let mapAsk: { query: string | null; limit: number | null } = { query: null, limit: null };
 
-function feedOf(deps: MemoryMapDeps): KitFeed {
+export function feedOf(deps: MemoryMapDeps): Partial<KitFeed> {
   return {
     read: () => {
       const key = `${mapAsk.query ?? ""}|${mapAsk.limit ?? ""}`;

@@ -46,6 +46,7 @@ const CASES: Case[] = [
   { name: "overview", view: true, tool: "logOverview", args: {}, uri: "ui://log/blocks" },
   { name: "blocksRefused", view: true, refusal: true, tool: "showBlocks", args: { blocks: [{ type: "nothing" }] }, uri: "ui://log/blocks" },
   { name: "memoryMap", view: true, tool: "memoryMap", args: { grouping: "people" }, uri: "ui://log/memoryMap" },
+  { name: "cards", view: true, tool: "showCards", args: { cards: [{ family: "ask", head: { title: "Which one?", lead: { kind: "glyph", glyph: "ai" } }, parts: [{ kind: "text", markdown: "Pick one." }], buttons: [{ label: "The first" }, { label: "The second" }] }] }, uri: "ui://log/memoryMap" },
 ];
 
 const REFUSALS = /^[a-z][A-Za-z]+: /;
@@ -124,7 +125,7 @@ async function main(): Promise<void> {
   const client = await connect("mcpAppsCheck", UI, db);
   const listed = new Map((await client.listTools()).tools.map((tool) => [tool.name, tool]));
   const appToolNames = [...listed.values()].filter((tool) => (tool._meta as { ui?: unknown } | undefined)?.ui).map((tool) => tool.name);
-  for (const name of ["report", "relateMachine", "relateMap", "showBlocks", "logOverview", "memoryMap", "browserView", "sessionsSignIn", "browserViewStream", "browserViewFrame", "browserViewInput", "browserViewDone"]) if (!appToolNames.includes(name)) note(`${name} is not offered as an MCP App tool`);
+  for (const name of ["report", "relateMachine", "relateMap", "showBlocks", "logOverview", "memoryMap", "showCards", "browserView", "sessionsSignIn", "browserViewStream", "browserViewFrame", "browserViewInput", "browserViewDone"]) if (!appToolNames.includes(name)) note(`${name} is not offered as an MCP App tool`);
   for (const tool of listed.values()) {
     const ui = (tool._meta as { ui?: { resourceUri?: string; visibility?: string[] } } | undefined)?.ui;
     if (!ui?.resourceUri) continue;

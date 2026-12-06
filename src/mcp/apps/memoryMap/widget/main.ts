@@ -6,6 +6,7 @@ interface MapView {
   url: string;
   rev: string;
   ask: Record<string, unknown>;
+  still: boolean;
 }
 
 interface ToolAnswer {
@@ -33,7 +34,7 @@ function themed(context: McpUiHostContext | undefined): void {
 
 function viewOf(answer: ToolAnswer | null | undefined): MapView | null {
   const view = answer?._meta?.[VIEW_KEY] as Partial<MapView> | undefined;
-  return view && typeof view.url === "string" && typeof view.rev === "string" ? { url: view.url, rev: view.rev, ask: view.ask && typeof view.ask === "object" ? view.ask : {} } : null;
+  return view && typeof view.url === "string" && typeof view.rev === "string" ? { url: view.url, rev: view.rev, ask: view.ask && typeof view.ask === "object" ? view.ask : {}, still: view.still === true } : null;
 }
 
 function show(view: MapView | null): void {
@@ -47,12 +48,13 @@ function show(view: MapView | null): void {
   if (shown?.rev === view.rev) return;
   shown = view;
   const frame = document.createElement("iframe");
-  frame.title = "Memory map";
+  frame.title = view.still ? "Cards" : "Memory map";
   frame.src = framed(view);
   root.replaceChildren(frame);
 }
 
 async function refresh(): Promise<void> {
+  if (shown?.still) return;
   try {
     show(viewOf((await app.callServerTool({ name: MEMORY_MAP_TOOL, arguments: shown?.ask ?? {} })) as ToolAnswer));
   } catch {}

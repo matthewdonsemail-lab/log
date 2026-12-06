@@ -227,6 +227,16 @@ With `person` (and `platform` to pick one app) the same card opens that person's
 
 Checked by: code and SubQ
 
+### REQ-MCP-33: Cards are built on one grammar: a head, a body of parts and buttons
+
+`showCards` draws cards that are all built the same way, the way the card kit builds its own: a head (a lead tile for who or what it is about, a title, a subtitle, and whether it is working, done or failed, or a progress), a body that is a stack of parts, and a foot of buttons. `cardsOf` (`src/mcp/apps/kitCards/client.ts`) reads the input into that shape and nothing else: a card needs `head.title`, a part is one of `KIT_PART_KINDS` (text, note, link, rows, draft, answer, sources, pictures, divider), a lead is one of `KIT_LEAD_KINDS`, a family is one of `KIT_CARD_FAMILIES` (draft, ask, action, task, event, note, link), and whatever does not fit is left out with its path and the reason, never drawn half-read. A link is http(s) only and a picture is https or a data image.
+
+The card is not log's own drawing. `runKitCards` keeps the read cards under a hash of their content (`keepCards`, the newest `KIT_CARDS_LIMITS.kept`), and the kit page (`kitCardsUrl`, data at `KIT_CARDS_PATH`) draws them with the kit's own card frame, lead, heading, words, rows, draft well, answer field and buttons, sized to the chat's width. `dressedCards` adds what the agent does not hold: a person lead gets the picture log saved for them and their platform's badge, an app lead gets the platform's logo. It shares the memory map's card and its local server, so it draws only where the kit is on this computer; everywhere else `cardsText` gives the same cards as text.
+
+Nothing is sent to anyone from a card. A button's `ask`, a row's `ask` and what the owner types in an answer field are posted to the widget, which passes them to the host as the owner's next message, the same way the thread card does; a draft the owner edited goes along with the button he pressed. The widget does not re-ask for cards on a timer (`still`). The owner, 2026-12-06: log's cards take the kit's grammar as their own, so a log card is a kit card with log's data in it.
+
+Checked by: code and SubQ
+
 ## What reaches the model, by capability and platform
 
 ### REQ-MCP-22: Guides are scoped by capability and platform, fit every host, and say "the owner"

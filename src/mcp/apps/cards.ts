@@ -10,6 +10,7 @@ import { readBlocksResource } from "./blocks/client.ts";
 import { BLOCKS_DESCRIPTION, BLOCKS_TOOL, BLOCKS_URI, OVERVIEW_TOOL } from "./blocks/types.ts";
 import { memoryMapCsp, readMemoryMapResource } from "./memoryMap/client.ts";
 import { MEMORY_MAP_DESCRIPTION, MEMORY_MAP_TOOL, MEMORY_MAP_URI } from "./memoryMap/types.ts";
+import { KIT_CARDS_TOOL } from "./kitCards/types.ts";
 
 export const VIEW_META_KEY = REPORT_VIEW_META_KEY;
 export const CARD_MAX_PRIMARY_ACTIONS = 1;
@@ -96,6 +97,19 @@ export const CARDS: AppCard[] = [
     prompts: ["show me my memory map", "open the memory map by people", "show what log remembers as a map", "show the memory map for last month"],
     invoking: "Drawing the memory map",
     invoked: "Memory map drawn",
+    uiOnly: true,
+    csp: () => memoryMapCsp(),
+    read: () => readMemoryMapResource() as Promise<CardResource>,
+  },
+  {
+    uri: MEMORY_MAP_URI,
+    name: "Memory map",
+    description: MEMORY_MAP_DESCRIPTION,
+    tools: [KIT_CARDS_TOOL],
+    asks: "Draw cards in the chat for the owner to read and answer: a drafted message to approve, a question with answers, something proposed, or a job that is running, each with a head, a body and buttons.",
+    prompts: ["show me the draft as a card", "ask me that as a card with choices", "show the reply to approve as a card", "show the running job as a card"],
+    invoking: "Drawing the cards",
+    invoked: "Cards drawn",
     uiOnly: true,
     csp: () => memoryMapCsp(),
     read: () => readMemoryMapResource() as Promise<CardResource>,

@@ -152,6 +152,21 @@ Pass `person` (and `platform` to pick one app) to open that person's chat instea
 { "query": "invoice" }
 ```
 
+### Cards the person answers
+
+`showCards` draws cards that are all built the same way: a head (who or what it is about, a title, and whether it is working, done or failed), a body of parts, and buttons. Use it whenever the person has to read something and answer it:
+
+- a message you drafted, to approve: family `draft`, a `draft` part they can edit, and Send and Discard buttons
+- a question with answers: family `ask`, the answers as buttons (three or more are numbered) and an `answer` part for their own words
+- something you propose: family `action`
+- a job that is running: family `task`, with `progress` on the head
+
+A `person` lead takes a name and platform; log adds their picture and the platform's badge. Each button's `ask` is what pressing it says to you, as their next message. A draft they edited comes with it, so send the edited text. Nothing is sent to anyone from a card.
+
+```json
+{ "cards": [{ "family": "draft", "head": { "title": "Reply to Sam", "subtitle": ["Discord"], "lead": { "kind": "person", "name": "Sam", "platform": "discord" } }, "parts": [{ "kind": "draft", "to": "Sam", "text": "sounds good, thursday works" }], "buttons": [{ "label": "Send", "tone": "primary", "ask": "Send the reply to Sam on Discord" }, { "label": "Discard", "ask": "Drop the reply to Sam" }] }] }
+```
+
 - The person switches between topics, time, apps and people in the map itself; `grouping` only shapes the text version.
 - `query` keeps only the memories that match.
 - Each card shows the platform's logo, who it is about ("You promised" a person) and what was said; opened, it shows the conversation around it.
