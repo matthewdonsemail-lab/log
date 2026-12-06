@@ -12,6 +12,7 @@ export type LogAppRefusal = (typeof LOG_APP_REFUSALS)[number];
 export interface LogAppCsp {
   connectDomains: string[];
   resourceDomains: string[];
+  frameDomains?: string[];
 }
 
 export interface LogAppTool {

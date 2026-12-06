@@ -44,7 +44,8 @@ export function appArgsOf(value: unknown): Record<string, unknown> | null {
 function cspOf(meta: Record<string, unknown> | undefined): LogAppCsp {
   const csp = (meta?.ui as { csp?: Partial<LogAppCsp> } | undefined)?.csp ?? {};
   const list = (value: unknown) => (Array.isArray(value) ? value.filter((d): d is string => typeof d === "string" && /^(https?|wss?):\/\/[^\s;'"]+$/.test(d)) : []);
-  return { connectDomains: list(csp.connectDomains), resourceDomains: list(csp.resourceDomains) };
+  const frames = list(csp.frameDomains);
+  return { connectDomains: list(csp.connectDomains), resourceDomains: list(csp.resourceDomains), ...(frames.length ? { frameDomains: frames } : {}) };
 }
 
 export function appCallRefusal(uri: string, name: string, tools: LogAppTool[]): string | null {

@@ -7,7 +7,7 @@ import type { Connection } from '@relate/relate'
 import { defaultDbPath, openDatabase } from '../../storage/schema/index'
 import { claimState, deleteState } from '../../storage/state/index'
 import { killTree, processAlive, processStartedAt, sameProcess } from '../../inbox/watch/index'
-import { applyBatch, buildFileAsync, contextFrom, countsFrom, countsOf, eventsThrough, fenceStore, graphDir, needsFullBuild, offsetWithPointer, openStoreRetry, pointerFor, pointerOf, priorFrom, prune, putPointer, readOnlyRows, workspaceOf } from '../graph/client'
+import { applyBatch, buildFileAsync, contextFrom, contextsFrom, countsFrom, countsOf, eventsThrough, fenceStore, graphDir, needsFullBuild, offsetWithPointer, openStoreRetry, pointerFor, pointerOf, priorFrom, prune, putPointer, readOnlyRows, workspaceOf } from '../graph/client'
 import { askOf } from '../graph/helpers/store'
 import { machineFrom } from '../machine/client'
 import type { MachineAsk } from '../machine/client'
@@ -168,6 +168,7 @@ export async function runGraphOwner(options: OwnerOptions): Promise<OwnerOutcome
 
   const routes: Record<string, (body: Record<string, unknown>) => Promise<OwnerReply<unknown>>> = {
     ask: (body) => reading((target, conn) => contextFrom(askOf(conn), String(body.prompt ?? ''), target.pointer, Math.max(0, eventsThrough(handle) - target.offset.throughSeq), Number(body.now ?? Date.now()), 'owner')),
+    contexts: (body) => reading(async (_target, conn) => contextsFrom(askOf(conn), String(body.prompt ?? ''))),
     prior: (body) => reading(async (target, conn) => {
       const links = await priorFrom(askOf(conn), String(body.prompt ?? ''))
       return links ? { ...links, behind: Math.max(0, eventsThrough(handle) - target.offset.throughSeq) } : null

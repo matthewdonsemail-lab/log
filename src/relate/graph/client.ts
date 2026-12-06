@@ -777,6 +777,27 @@ export async function relateContext(prompt: string, dbPath: string = defaultDbPa
   }
 }
 
+export async function contextsFrom(ask: Ask, prompt: string): Promise<ConnectedContext[]> {
+  const contexts: ConnectedContext[] = []
+  for (const person of await findPeople(ask, prompt)) contexts.push(await connectedContext(ask, person))
+  return contexts
+}
+
+export async function relateContexts(prompt: string, dbPath: string = defaultDbPath()): Promise<ConnectedContext[]> {
+  if (!prompt.trim()) return []
+  const handle = openDatabase(dbPath)
+  const reply = await ownerRequest<ConnectedContext[]>(handle, 'contexts', { prompt })
+  if (reply?.ok) return reply.value
+  const pointer = pointerOf(dbPath, handle)
+  if (!pointer) return []
+  try {
+    return await viaFile(handle, pointer, (ask) => contextsFrom(ask, prompt))
+  } catch (error) {
+    if (error instanceof GraphUnreadable) return []
+    throw error
+  }
+}
+
 export interface QueryResult {
   rows: Record<string, unknown>[]
   truncated: boolean

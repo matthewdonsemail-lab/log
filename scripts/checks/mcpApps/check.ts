@@ -45,6 +45,8 @@ const CASES: Case[] = [
   { name: "blocks", view: true, tool: "showBlocks", args: { title: "Launch week", subtitle: "GenUI blocks in an MCP Apps host", blocks: [{ type: "kpis", items: [{ label: "Replies", value: 12 }, { label: "Calls booked", value: 3 }] }, { type: "checklist", title: "Before Friday", items: [{ text: "Record the demo" }, { text: "Post the thread" }] }, { type: "timeline", events: [{ time: "Mon", title: "Draft" }, { time: "Wed", title: "Record" }, { time: "Fri", title: "Ship" }] }, { type: "table", columns: ["Who", "Status"], rows: [["linus_k", "replied"], ["grace_ships", "waiting"]] }, { type: "callout", tone: "tip", text: "Reply to the two waiting before the demo." }] }, uri: "ui://log/blocks" },
   { name: "overview", view: true, tool: "logOverview", args: {}, uri: "ui://log/blocks" },
   { name: "blocksRefused", view: true, refusal: true, tool: "showBlocks", args: { blocks: [{ type: "nothing" }] }, uri: "ui://log/blocks" },
+  { name: "memoryMap", view: true, tool: "memoryMap", args: { grouping: "people" }, uri: "ui://log/memoryMap" },
+  { name: "cards", view: true, tool: "showCards", args: { cards: [{ family: "ask", head: { title: "Which one?", lead: { kind: "glyph", glyph: "ai" } }, parts: [{ kind: "text", markdown: "Pick one." }], buttons: [{ label: "The first" }, { label: "The second" }] }] }, uri: "ui://log/memoryMap" },
 ];
 
 const REFUSALS = /^[a-z][A-Za-z]+: /;
@@ -54,7 +56,7 @@ const note = (problem: string) => problems.push(problem);
 const env = (db: string): Record<string, string> => {
   const clean = { ...process.env } as Record<string, string | undefined>;
   for (const key of ["LOG_HOME", "LOG_VOXL_URL", "LOG_INSPECT_CURRENT"]) delete clean[key];
-  return { ...(clean as Record<string, string>), LOG_DB: db, LOG_CONTEXT_SERVICE: "off", LOG_BROWSER_VIEW_LOCATION: "local", LOG_MCP_RELOAD: "off" };
+  return { ...(clean as Record<string, string>), LOG_DB: db, LOG_CONTEXT_SERVICE: "off", LOG_BROWSER_VIEW_LOCATION: "local", LOG_MCP_RELOAD: "off", LOG_MEMORY_MAP_KIT: "off" };
 };
 
 async function connect(name: string, capabilities: Record<string, unknown>, db: string): Promise<Client> {
@@ -123,7 +125,7 @@ async function main(): Promise<void> {
   const client = await connect("mcpAppsCheck", UI, db);
   const listed = new Map((await client.listTools()).tools.map((tool) => [tool.name, tool]));
   const appToolNames = [...listed.values()].filter((tool) => (tool._meta as { ui?: unknown } | undefined)?.ui).map((tool) => tool.name);
-  for (const name of ["report", "relateMachine", "relateMap", "showBlocks", "logOverview", "browserView", "sessionsSignIn", "browserViewStream", "browserViewFrame", "browserViewInput", "browserViewDone"]) if (!appToolNames.includes(name)) note(`${name} is not offered as an MCP App tool`);
+  for (const name of ["report", "relateMachine", "relateMap", "showBlocks", "logOverview", "memoryMap", "showCards", "browserView", "sessionsSignIn", "browserViewStream", "browserViewFrame", "browserViewInput", "browserViewDone"]) if (!appToolNames.includes(name)) note(`${name} is not offered as an MCP App tool`);
   for (const tool of listed.values()) {
     const ui = (tool._meta as { ui?: { resourceUri?: string; visibility?: string[] } } | undefined)?.ui;
     if (!ui?.resourceUri) continue;
@@ -137,7 +139,7 @@ async function main(): Promise<void> {
     if (uri && !resources.has(uri)) note(`${name}: points at ${uri}, which resources/list does not offer`);
   }
 
-  const rendered = new Map<string, { html: string; csp: { connectDomains: string[]; resourceDomains: string[] } }>();
+  const rendered = new Map<string, { html: string; csp: { connectDomains: string[]; resourceDomains: string[]; frameDomains?: string[] } }>();
   for (const uri of new Set(CASES.filter((spec) => spec.view).map((spec) => spec.uri))) {
     if (!resources.has(uri)) {
       note(`${uri}: not in resources/list`);
@@ -151,10 +153,10 @@ async function main(): Promise<void> {
     }
     if (content.mimeType !== APP_MIME) note(`${uri}: read with ${content.mimeType}, not ${APP_MIME}`);
     if (!content.text || content.text.length < 200) note(`${uri}: the resource html is ${content.text?.length ?? 0} characters`);
-    const ui = (content._meta?.ui ?? {}) as { csp?: { connectDomains?: string[]; resourceDomains?: string[] } };
+    const ui = (content._meta?.ui ?? {}) as { csp?: { connectDomains?: string[]; resourceDomains?: string[]; frameDomains?: string[] } };
     if (!ui.csp) note(`${uri}: the resource declares no _meta.ui.csp`);
     if (!content.text?.includes("<div id=\"root\">") && !content.text?.includes("id=\"app\"")) note(`${uri}: the html has no mount point`);
-    rendered.set(uri, { html: content.text ?? "", csp: { connectDomains: ui.csp?.connectDomains ?? [], resourceDomains: ui.csp?.resourceDomains ?? [] } });
+    rendered.set(uri, { html: content.text ?? "", csp: { connectDomains: ui.csp?.connectDomains ?? [], resourceDomains: ui.csp?.resourceDomains ?? [], frameDomains: ui.csp?.frameDomains ?? [] } });
   }
 
   const answers = new Map<string, Answer>();

@@ -123,3 +123,70 @@ In an MCP Apps host the person already sees the view, so say what it means in a 
   - the starter views (`starters/`)
 - **Data:** the sources are one registry, `REPORT_SOURCES` in `src/mcp/apps/report/helpers/sources.ts`. A new source is one entry there (schema, reader, starter, text).
 - **What the page loads:** nothing from the internet; React, the kit and Geist are inlined.
+
+## The memory map
+
+`memoryMap` draws everything log remembers as a map the person moves around in: saved notes, facts about people, and described pictures and files. Regions are zoomed into, each memory gets a card when the person is close, and an open memory shows where it came from.
+
+Pass `person` (and `platform` to pick one app) to open that person's chat instead: the conversation as a thread, with suggestions to pick. What the person picks there arrives as their next message to you. Nothing is sent to the other person from it, so a reply is still drafted, shown and approved the usual way.
+
+```json
+{ "person": "Sam", "platform": "discord" }
+```
+
+```json
+{ "query": "invoice" }
+```
+
+## Cards the person answers
+
+`showCards` draws cards that are all built the same way: a head (who or what it is about, a title, and whether it is working, done or failed), a body of parts, and buttons. Use it whenever the person has to read something and answer it:
+
+- a message you drafted, to approve: family `draft`, a `draft` part they can edit, and Send and Discard buttons
+- a question with answers: family `ask`, the answers as buttons (three or more are numbered) and an `answer` part for their own words
+- something you propose: family `action`
+- a job that is running: family `task`, with `progress` on the head
+
+To show one thing from an app the way that kind of thing looks, give the card an `item` instead of a head and parts:
+
+- a chat with one person: `{ "face": "conversation", "person": "Sam", "platform": "discord", "turns": [...] }` shows their picture, the app's badge and the last two turns
+- a group chat or channel: face `thread`, with a `title` and `turns` that each name who wrote them
+- an `email`, an `event`, a `task`, a `document`, a `page`, a `picture` or a `notice`
+
+A list of people is a `rows` part where every row has a `person` lead (name as the title, their role or handle as the detail). A table is a `sheet` part: `cells` row by row, the column names first.
+
+Add `"opened": true` to an item for its opened card: every turn of a chat, an event's when and where in wells with who is invited (`attendees`, each `going`, `declined`, `maybe` or `waiting`) and a Join button (`join`).
+
+Each part is a block that fits many kinds of data, not only the example it was drawn from:
+
+- `text`: quiet grey words with the ones that matter in `**bold**`. `[[gmail]]` puts an app's logo inline and `[label](https://…)` is a bold underlined link. A `lead` puts a tile at its left; alone in a card with no head it is a one-line card ("Your **$874.99** rent is due **Nov 1**.")
+- `rows` with `inline: true`: one line each, the title bold and the detail quiet after it, a small logo first ("**Flight** leaves Thursday, 8:05 AM"; who is invited and whether they are going)
+- `facts`: wells with a label, a big value, `was` struck through and a `note` under; a `platform` puts its logo by the label (`{ "label": "Your ride", "value": "7:35 PM", "was": "7:05", "platform": "uber" }`)
+- `days`: when things happen across a week, as one span over the days that are `on`, a logo where it starts and the last day's `note` at its end: a delivery, a trip, the days a meeting runs
+- `steps`: how far along anything with stages is (`label` "10 min left", `done` 2, `of` 5), over a `picture` such as a map, with a `heading`: an order, a build, a review
+- `chart`: `points` as a line (or `shape` "steps" for a balance), the `value` big above it, `period`, money `up` and `down`, and `axis` dates under it
+- `pictures` with `captions`, `poster` (one big picture with an app chip and a caption over it), `player` (`look` card with `covers` either side, or pill tinted from the cover)
+- `table`, `quote` (a bubble with their face), `people` (faces in a well; `missing: true` for someone not on it yet) and `files` (pills, or preview tiles when each has a `picture`)
+
+A row's `end` stays quiet when it is a word ("Going") and goes bold when it is a figure ("-$240"), green when it starts with +; `on: true` tints the row. An `app` lead takes more `platforms`: two show as a badge on its corner, three fan out behind it. A `date` lead is a calendar leaf with the month and day.
+
+To show something log holds, pass `from` instead of writing the cards, and log builds them from log.db and the Relate graph:
+
+- `{ "kind": "waiting", "chat": "<conversation id>", "platform": "instagram", "account": "<account>" }`: a chat waiting on the owner. In a direct chat it shows their face, what they sent since the owner last wrote, and the rooms you share. In a group chat each person shows on one line. Add `draft` for Send and Discard
+- `{ "kind": "person", "name": "Sam" }`: who someone is: their last message, how much you talk and when, what log knows about them, shared rooms and who could introduce you
+- `{ "kind": "promise", "name": "Sam" }`: each promise or debt with them, one line each
+
+A hook gives the chat id, so pass `chat` with the same `platform` and `account`; `name` works when there is no id. When the cards are drawn, the answer to the agent is one line per card, so nothing is read twice.
+
+A `person` lead takes a name and platform; log adds their picture and the platform's badge. Each button's `ask` is what pressing it says to you, as their next message. A draft they edited comes with it, so send the edited text. Nothing is sent to anyone from a card.
+
+```json
+{ "cards": [{ "family": "draft", "head": { "title": "Reply to Sam", "subtitle": ["Discord"], "lead": { "kind": "person", "name": "Sam", "platform": "discord" } }, "parts": [{ "kind": "draft", "to": "Sam", "text": "sounds good, thursday works" }], "buttons": [{ "label": "Send", "tone": "primary", "ask": "Send the reply to Sam on Discord" }, { "label": "Discard", "ask": "Drop the reply to Sam" }] }] }
+```
+
+- The person switches between topics, time, apps and people in the map itself; `grouping` only shapes the text version.
+- `query` keeps only the memories that match.
+- Each card shows the platform's logo, who it is about ("You promised" a person) and what was said; opened, it shows the conversation around it.
+- It reads log.db only, stays open, and picks up new memories by itself.
+- The map is drawn by the map kit on the person's computer (`LOG_MEMORY_MAP_KIT` names its folder). Without the kit, or in a host that can't draw, the regions come back as text and the result says `drawn: false`.
+- Use it when the person asks what log remembers, wants to look around their memory, or asks about a person or a month and would rather see it than read it. After it draws, say what stands out in a sentence or two.

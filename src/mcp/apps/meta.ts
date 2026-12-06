@@ -1,6 +1,7 @@
 export interface AppCsp {
   connectDomains: string[];
   resourceDomains: string[];
+  frameDomains?: string[];
 }
 
 export interface AppToolMetaOptions {
@@ -26,6 +27,6 @@ export function appResourceMeta(csp: AppCsp, prefersBorder: boolean, description
     ui: { csp, prefersBorder },
     "openai/widgetDescription": description,
     "openai/widgetPrefersBorder": prefersBorder,
-    "openai/widgetCSP": { connect_domains: csp.connectDomains, resource_domains: csp.resourceDomains },
+    "openai/widgetCSP": { connect_domains: csp.connectDomains, resource_domains: csp.resourceDomains, ...(csp.frameDomains ? { frame_domains: csp.frameDomains } : {}) },
   };
 }

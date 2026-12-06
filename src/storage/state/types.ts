@@ -1,4 +1,5 @@
 export type StateScope =
+  | 'kitCards'
   | 'activePlays'
   | 'postInstallVendors'
   | 'hookMemory'

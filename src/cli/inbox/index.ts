@@ -353,7 +353,7 @@ export const inboxCommand: Command = {
     if (sub === "pending") {
       const reader = str("reader");
       if (!READER_PATTERN.test(reader)) return { code: 1, error: "inputInvalid", stderr: `log inbox pending: --reader is letters, digits, _ and -, up to 80\n${INBOX_USAGE}` };
-      const read = readPending(reader);
+      const read = readPending(reader, { conversations: true });
       if (json) return { code: 0, stdout: JSON.stringify({ reader, messages: read.messages, alerts: read.alerts, context: read.text }, null, 2) };
       return { code: 0, stdout: read.text ?? `log inbox pending: nothing new for ${reader} since it last asked.` };
     }
