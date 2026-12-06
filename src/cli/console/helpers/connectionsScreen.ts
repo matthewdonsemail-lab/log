@@ -22,6 +22,7 @@ export function renderConnections(data: ConsoleConnections): string {
     const width = Math.max(...group.accounts.map((account) => account.accountName.length));
     for (const account of group.accounts) lines.push(`  ${account.accountName.padEnd(width)}  ${account.sessionState ?? "no session yet"}  ${account.browser ? BROWSER_LABELS[account.browser] : "unknown browser"}${account.browserProfile ? "  browser profile" : ""}  ${governorText(data, group.platform, account.accountName)}`);
   }
+  lines.push("Browsers on this machine:", ...data.browsers.map((browser) => `  ${browser.label}${browser.isDefault ? " (default)" : ""}: ${browser.installed ? `installed${browser.version ? ` ${browser.version}` : ""}` : browser.installed === false ? "not installed here" : "can't tell"}${browser.location ?? browser.note ? `, ${browser.location ?? browser.note}` : ""}`));
   return lines.join("\n");
 }
 

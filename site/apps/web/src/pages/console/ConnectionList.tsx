@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { autoUpdate, flip, FloatingFocusManager, FloatingPortal, offset, shift, useClick, useDismiss, useFloating, useInteractions, useRole } from '@floating-ui/react'
 import { ConnectionActions, ConnectionActionButton, type ConnectionAction } from './ConnectionActions'
 
-export type BrowserPick = { value: string | null; options: { name: string; label: string; logo: string | null; isDefault: boolean; deprecated?: boolean }[]; disabled: boolean; onChange: (browser: string) => void; onMove?: (browser: string) => void }
+export type BrowserPick = { value: string | null; options: { name: string; label: string; logo: string | null; isDefault: boolean; deprecated?: boolean; installed?: boolean | null }[]; disabled: boolean; onChange: (browser: string) => void; onMove?: (browser: string) => void }
 export type GovernorUse = { requests: number; requestsPerDay: number; writes: number; writesPerDay: number; hourRequests: number; cooldownSeconds: number }
 export type ConnectionItem = { governor: GovernorUse | null; browser?: BrowserPick; id: string; name: string; homeCountry: string | null; proxyProvider: 'twoCaptcha' | 'byteful' | 'unknown' | null; subtitle: string; icon: ReactNode; status: string; tone: 'active' | 'error' | 'warning' | 'neutral'; checkedAt: string | null; checkNote: string | null; search: string; action: ConnectionAction; browserAction?: ConnectionAction }
 
@@ -44,7 +44,7 @@ function BrowserSelect({ item }: { item: ConnectionItem }) {
       <div ref={refs.setFloating} style={{ ...floatingStyles, zIndex: 10000 }} {...getFloatingProps()} aria-label={'Browsers for ' + item.name} className="w-64 max-w-[calc(100vw-24px)] rounded-xl border border-slate-200 bg-white p-1.5 font-sans text-sm text-slate-900 shadow-xl">
         {pick.options.map((option) => {
           const isCurrent = option.name === pick.value
-          const note = isCurrent ? 'Current' : pick.onMove && option.name !== 'adsPower' ? 'Move with its session' : 'Use next time'
+          const note = option.installed === false ? 'Not installed here' : isCurrent ? 'Current' : pick.onMove && option.name !== 'adsPower' ? 'Move with its session' : 'Use next time'
           return <button key={option.name} type="button" role="menuitem" onClick={() => choose(option.name)} data-browser-option={option.name} className={'flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left outline-none hover:bg-slate-50 focus-visible:bg-slate-50 focus-visible:ring-2 focus-visible:ring-blue-200 ' + (isCurrent ? 'bg-blue-50/60' : '')}>
             {option.logo ? <img src={option.logo} alt="" aria-hidden="true" className="size-5 shrink-0 object-contain" /> : <span aria-hidden="true" className="size-5 shrink-0" />}
             <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{option.label}{option.deprecated ? <span className="ml-1.5 font-normal text-slate-500">deprecated</span> : null}</span><span className={'block text-xs ' + (isCurrent ? 'text-blue-700' : 'text-slate-500')}>{note}</span></span>

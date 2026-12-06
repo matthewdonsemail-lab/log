@@ -69,7 +69,14 @@ export interface ConnectionAccount {
   governor: ConnectionGovernor | null;
 }
 
-export interface BrowserChoice {
+export interface BrowserInstall {
+  installed: boolean | null;
+  version: string | null;
+  location: string | null;
+  note: string | null;
+}
+
+export interface BrowserChoice extends BrowserInstall {
   name: BrowserDriverName;
   label: string;
   logo: string;

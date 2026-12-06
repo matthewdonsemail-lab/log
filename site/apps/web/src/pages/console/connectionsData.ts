@@ -7,7 +7,7 @@ const sessionStates = ['loggedIn', 'loggedOut', 'restricted', 'checkpoint', 'unk
 export type CheckState = 'signedIn' | 'signInNeeded' | 'stopped' | 'unknown' | 'checking' | 'skipped'
 export type SignInKind = 'cookies' | 'connect' | 'browser'
 export type LaunchOutcome = { phase: string; retryAt: string | null; code: string }
-export type BrowserChoice = { name: string; label: string; logo: string | null; isDefault: boolean; deprecated: boolean }
+export type BrowserChoice = { name: string; label: string; logo: string | null; isDefault: boolean; deprecated: boolean; installed: boolean | null; version: string | null; location: string | null; note: string | null }
 export type Governor = { requests: number; requestsPerDay: number; writes: number; writesPerDay: number; hourRequests: number; cooldownSeconds: number }
 export type LocalConnection = { governor: Governor | null; id: string; name: string; browser: string | null; homeCountry: string | null; proxyProvider: 'twoCaptcha' | 'byteful' | 'unknown' | null; platform: ConnectionPlatform; status: AccountStatus | 'unknown'; state: typeof sessionStates[number]; checkedAt: string | null; signIn: SignInKind; lastCheck: { state: CheckState; checkedAt: string; launchOutcome?: LaunchOutcome } | null }
 export type SavedKeyField = { id: string; label: string; secret: boolean; required: boolean; inputType: 'url' | 'password' | 'text'; hasValue: boolean; masked: string | null }
@@ -73,7 +73,8 @@ export function parseConnections(value: unknown): LocalConnections {
     browsers: (Array.isArray(body.browsers) ? body.browsers : []).map((item): BrowserChoice => {
       const row = record(item)
       if (!browserName(row.name) || typeof row.label !== 'string' || row.label.length > 40) throw new Error('consoleResponseInvalid')
-      return { name: row.name as string, label: row.label, logo: logoOf(row.logo), isDefault: row.isDefault === true, deprecated: row.deprecated === true }
+      const text = (value: unknown) => (typeof value === 'string' && value.length <= 400 ? value : null)
+      return { name: row.name as string, label: row.label, logo: logoOf(row.logo), isDefault: row.isDefault === true, deprecated: row.deprecated === true, installed: typeof row.installed === 'boolean' ? row.installed : null, version: text(row.version), location: text(row.location), note: text(row.note) }
     }),
     extensions: body.extensions.map((item): ExtensionConnection => {
       const row = record(item)
