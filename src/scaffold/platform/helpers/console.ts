@@ -1,5 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import type { PlannedEdit } from "../types.ts";
+import { addImport, addToArray, addToObject, hasImport, objectHasKey } from "./astEdits.ts";
 
 export interface ConsolePiece {
   piece: string;
@@ -48,6 +50,33 @@ export function consolePieces(root: string, platform: string): ConsolePiece[] {
   ];
 }
 
+export const SIMPLE_ICONS_DIR = "site/apps/web/node_modules/simple-icons/icons";
+
+export const BRAND_ICONS_FILE = "site/apps/web/src/lib/brandIcons.ts";
+
+export function simpleIconOf(root: string, platform: string): string | null {
+  const slug = platform.toLowerCase();
+  return existsSync(join(root, SIMPLE_ICONS_DIR, `${slug}.svg`)) ? `si${slug[0].toUpperCase()}${slug.slice(1)}` : null;
+}
+
+export function consoleEdits(root: string, names: { name: string; label: string; hosts: string[] }): PlannedEdit[] {
+  const service = consoleServiceOf(names.name);
+  const simpleIcon = simpleIconOf(root, names.name);
+  const brandIcon = `fa${names.name[0].toUpperCase()}${names.name.slice(1)}`;
+  const icon = simpleIcon ? brandIcon : "faPlug";
+  const quoted = (text: string) => `'${text.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}'`;
+  const card = `{ service: ${quoted(service)}, label: ${quoted(names.label)}, icon: ${icon}, summary: ${quoted(`Keep the account\u2019s ${names.label} session and check it.`)} }`;
+  const color = simpleIcon ? `\`#\${${simpleIcon}.hex}\`` : "'#2A8CFF'";
+  const preview = `sessionCheckDemo({ label: ${quoted(names.label)}, site: ${quoted(names.hosts[0] ?? `${names.name}.com`)}, color: ${color} })`;
+  const withImport = (source: string, from: string, name: string) => (hasImport(source, from, name) ? source : addImport(source, from, name));
+  const edits: PlannedEdit[] = [];
+  if (simpleIcon) edits.push({ path: BRAND_ICONS_FILE, what: `${brandIcon}, ${names.label}'s logo from simple-icons`, apply: (s) => `${withImport(s, "simple-icons", simpleIcon).trimEnd()}\nexport const ${brandIcon} = brandIconOf(${simpleIcon})\n`, landed: (s) => s.includes(`export const ${brandIcon} =`) });
+  edits.push({ path: CONSOLE_FILES.connections, what: `Connections' "Add a connection" gains ${names.label}'s card${simpleIcon ? " with its logo" : " (plug icon: no simple-icons logo, add one)"}`, apply: (s) => addToArray(simpleIcon ? withImport(s, "@/lib/brandIcons", brandIcon) : s, "PLATFORMS", card), landed: (s) => s.includes(`service: ${quoted(service)}`) });
+  if (simpleIcon) edits.push({ path: CONSOLE_FILES.logos, what: `Events and Platforms show ${names.label}'s logo`, apply: (s) => addToObject(withImport(s, "@/lib/brandIcons", brandIcon), "platformIcons", names.name, brandIcon), landed: (s) => objectHasKey(s, "platformIcons", names.name) });
+  edits.push({ path: CONSOLE_FILES.previews, what: `${names.label} gets a starter preview of its session check`, apply: (s) => addToObject(simpleIcon ? withImport(s, "simple-icons", simpleIcon) : s, "PLATFORM_DEMOS", service, preview), landed: (s) => objectHasKey(s, "PLATFORM_DEMOS", service) });
+  return edits;
+}
+
 export function missingConsolePieces(root: string, platform: string): ConsolePiece[] {
   return consolePieces(root, platform).filter((piece) => !piece.done);
 }
@@ -57,6 +86,6 @@ export function unfinishedConsoleText(label: string, missing: ConsolePiece[]): s
   return [
     `!!! ${label} IS NOT FINISHED. The console still needs ${missing.length} piece(s), and check:platforms fails every commit until each one is there:`,
     ...missing.map((piece) => `  - ${piece.piece}: ${piece.where}`),
-    "!!! Make every piece above in this same pass, then run bun run check:platforms.",
+    "!!! Make every piece above in this same pass, then run bun run check:platforms. As the platform gains actions, show them in its preview too (PLATFORM_DEMOS), not only the session check.",
   ];
 }

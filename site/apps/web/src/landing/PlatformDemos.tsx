@@ -507,28 +507,26 @@ function YoutubeDemo() {
   )
 }
 
-const FV_FONT = { fontFamily: 'Macan, "Helvetica Neue", Helvetica, Arial, sans-serif' }
+const SESSION_FONT = { fontFamily: '-apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif' }
 
-function FiverrDemo() {
+export type SessionCheckLook = { label: string; site: string; color: string; brand?: ReactNode }
+
+function SessionCheckDemo({ label, site, color, brand }: SessionCheckLook) {
   const checks = [
-    { label: 'Open fiverr.com with the saved session', tag: 'signed in' },
+    { label: `Open ${site} with the saved session`, tag: 'signed in' },
     { label: 'Keep the sign-in cookies for next time', tag: 'session kept' },
-    { label: 'Fiverr answered: still signed in', tag: 'checked' },
+    { label: `${label} answered: still signed in`, tag: 'checked' },
   ]
   return (
-    <div className="w-full rounded-2xl border border-[#E4E5E7] bg-white text-left text-sm text-[#404145]" style={FV_FONT}>
+    <div className="w-full rounded-2xl border border-[#E4E5E7] bg-white text-left text-sm text-[#404145]" style={SESSION_FONT}>
       <div className="flex items-center gap-2 border-b border-[#E4E5E7] px-4 py-2.5">
-        <span className="text-2xl font-extrabold tracking-tight text-[#404145]">fiverr<span className="text-[#1DBF73]">.</span></span>
-        <div className="ml-2 hidden flex-1 items-center gap-2 rounded-md border border-[#C5C6C9] px-3 py-1.5 text-[#74767E] sm:flex">
-          <Icon icon={faMagnifyingGlass} className="text-sm" />
-          What service are you looking for today?
-        </div>
-        <Avatar name="you" color="#1DBF73" size="size-7" />
+        {brand ?? <span className="text-xl font-extrabold tracking-tight" style={{ color }}>{label}</span>}
+        <span className="ml-auto"><Avatar name="you" color={color} size="size-7" /></span>
       </div>
       <div className="flex flex-col gap-2 p-3">
         {checks.map((check, index) => (
           <Step key={check.tag} index={index} className="flex items-center gap-3 rounded-xl bg-white px-3 py-2.5">
-            <Icon icon={faCircleCheck} className="text-lg text-[#1DBF73]" />
+            <span style={{ color }}><Icon icon={faCircleCheck} className="text-lg" /></span>
             <span className="min-w-0 flex-1 truncate font-medium text-[#404145]">{check.label}</span>
             <LogTag>{check.tag}</LogTag>
           </Step>
@@ -541,6 +539,12 @@ function FiverrDemo() {
     </div>
   )
 }
+
+export function sessionCheckDemo(look: SessionCheckLook): () => ReactNode {
+  return () => <SessionCheckDemo {...look} />
+}
+
+const FIVERR_MARK = <span className="text-2xl font-extrabold tracking-tight text-[#404145]" style={{ fontFamily: 'Macan, "Helvetica Neue", Helvetica, Arial, sans-serif' }}>fiverr<span className="text-[#1DBF73]">.</span></span>
 
 function HarnessDemo({ page }: { page: PlatformPage }) {
   const setup = page.harness!
@@ -589,7 +593,7 @@ export const PLATFORM_DEMOS: Record<string, () => ReactNode> = {
   linkedin: LinkedinDemo,
   tiktok: TiktokDemo,
   youtube: YoutubeDemo,
-  fiverr: FiverrDemo,
+  fiverr: sessionCheckDemo({ label: 'Fiverr', site: 'fiverr.com', color: '#1DBF73', brand: FIVERR_MARK }),
   ...Object.fromEntries(HARNESS_PAGES.map((page) => [page.platformId, () => <HarnessDemo page={page} />])),
 }
 

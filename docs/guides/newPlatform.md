@@ -63,7 +63,8 @@ from browser import proxyGate
 ### A new platform
 
 - `log new platform <name> --apply` (MCP `newPlatform`) writes and wires the server side: session, command, MCP tool, engine, routes and docs.
-- It then lists, under `!!! <Label> IS NOT FINISHED`, the console pieces still missing. Make every one in the same pass:
+- It also makes the console pieces itself: the Connections card, the logo (from `simple-icons` when it has one, through `brandIconOf` in `site/apps/web/src/lib/brandIcons.ts`), the Events and Platforms logo, and a starter preview of the session check (`sessionCheckDemo` in `PLATFORM_DEMOS`). As the platform gains actions, show them in its preview.
+- Anything it couldn't make is listed under `!!! <Label> IS NOT FINISHED`. Make every one in the same pass:
   - its card in Connections' "Add a connection" (`PLATFORMS` in `site/apps/web/src/pages/console/ConnectionsPage.tsx`), with a real logo, not `faPlug`;
   - its animated preview above that card (`PLATFORM_DEMOS` in `site/apps/web/src/landing/PlatformDemos.tsx`), showing what log really does there;
   - its logo in Events and Platforms (`platformIcons` in `site/apps/web/src/pages/console/EventLogo.tsx`); a brand Font Awesome lacks goes in `site/apps/web/src/lib/brandIcons.ts` from `simple-icons`;
