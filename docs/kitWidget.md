@@ -28,8 +28,8 @@ The Claude Code tab only lets a widget load what is inside the widget itself. It
 
 | Piece | Where | What it does |
 | --- | --- | --- |
-| Widget bundles | `<kit>/distWidget/kitModules.js`, `kit.js`, `kit-*.css` | `kitModules.js` holds the extracted Symphony modules; `kit.js` is the kit's own code. `<kit>` is the folder `LOG_MEMORY_MAP_KIT` names. |
-| `kitWidgetFiles` | `src/mcp/apps/memoryMap/helpers/kitWidget.ts` | Reads the three files once, so the widget page can carry them. |
+| Widget bundles | `vendor/symphonyKit/kitModules.js`, `kit.js`, `kit.css` | Shipped in this repo, so a fresh install draws with nothing to set up. `kitModules.js` holds the extracted Symphony modules; `kit.js` is the kit's own code. `LOG_MEMORY_MAP_KIT` can point at a kit folder of your own, whose `distWidget/` build is used instead. |
+| `kitWidgetFiles` | `src/mcp/apps/memoryMap/helpers/kitWidget.ts` | Loads the three files once (your own kit's build if `LOG_MEMORY_MAP_KIT` is set, else `VENDORED_KIT`), so the widget page can carry them. The tools draw whenever these files are found. |
 | Widget page | `src/mcp/apps/memoryMap/widget/server.ts` | Puts the bundles in the page as plain-text script tags. |
 | `kitPage`, `showLive` | `src/mcp/apps/memoryMap/widget/main.ts` | When a result arrives, writes its data, the view settings and the bundles into a blob frame. |
 | Data | `runMemoryMap`, `runKitCards` | Send `search` (the kit's view settings, such as `?log=cards`) and `data` (`map`, `cards` or `thread`). `withPicturesInline` turns `/avatar/<hash>` links into data pictures. |
@@ -76,7 +76,7 @@ The kit's map screen uses log's own app logos for its app list when it holds log
 
 ## When you change something
 
-- **A kit change** (its CSS, `src/log/*.js`, the map screen): run `npm run build:widget`, then restart Claude. The chat app keeps a widget page for the whole session, so a new page only shows after a restart.
+- **A kit change** (its CSS, `src/log/*.js`, the map screen): run `npm run build:widget`, copy the three files into `vendor/symphonyKit/` (see its README) and commit them, then restart Claude. The chat app keeps a widget page for the whole session, so a new page only shows after a restart.
 - **A log change to the widget** (`widget/main.ts`, `style.ts`): commit it, move local main to it, then restart Claude for the same reason.
 - **A log change to the tools only** (what data is sent): log's MCP picks up the new code by itself; the widget already open keeps working.
 - **Test before asking for a restart.** Serve `memoryMapPreviewHtml(view)` from a small Bun page with the Code tab's policy (`default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: data:; img-src 'self' data: blob:; frame-src blob: data:`) and open it in a browser. Anything the tab would block shows up there as a blocked request or a broken picture.

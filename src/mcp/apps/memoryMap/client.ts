@@ -12,7 +12,7 @@ import type { AppCsp } from "../meta.ts";
 import { appResourceMeta } from "../meta.ts";
 import { REPORT_VIEW_META_KEY } from "../report/types.ts";
 import { readBlobBytes } from "../../../storage/platform/index.ts";
-import { KIT_LOOKS, kitDist, kitMapUrl, kitOrigin, kitThreadUrl, serveKit, withPicturesInline } from "./helpers/index.ts";
+import { KIT_LOOKS, kitDist, kitMapUrl, kitOrigin, kitThreadUrl, serveKit, VENDORED_KIT, kitWidgetFiles, withPicturesInline } from "./helpers/index.ts";
 import type { KitFeed } from "./helpers/index.ts";
 import { MEMORY_MAP_DESCRIPTION, MEMORY_MAP_KEEP_MS, MEMORY_MAP_WARM_MS, MEMORY_MAP_KIT_ENV, MEMORY_MAP_OUTPUT_SCHEMA, MEMORY_MAP_TOOL, MEMORY_MAP_URI } from "./types.ts";
 
@@ -52,7 +52,7 @@ export interface MemoryMapDeps {
   avatar: (hash: string) => Uint8Array | null;
 }
 
-export const MEMORY_MAP_DEPS: MemoryMapDeps = { read: (ask) => memoryMapOf(db(), ask), thread: (ask) => personThreadOf(db(), ask), kit: () => kitDist(), serve: (dist, feed) => serveKit(dist, feed), avatar: (hash) => readBlobBytes(db(), hash) };
+export const MEMORY_MAP_DEPS: MemoryMapDeps = { read: (ask) => memoryMapOf(db(), ask), thread: (ask) => personThreadOf(db(), ask), kit: () => kitDist() ?? (kitWidgetFiles() ? VENDORED_KIT : null), serve: (dist, feed) => (dist === VENDORED_KIT ? kitOrigin() : serveKit(dist, feed)), avatar: (hash) => readBlobBytes(db(), hash) };
 
 export const memoryMapCsp = (): AppCsp => ({ connectDomains: [kitOrigin()], resourceDomains: [kitOrigin()], frameDomains: [kitOrigin()] });
 
