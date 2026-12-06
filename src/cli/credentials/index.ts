@@ -9,12 +9,12 @@ import { JSON_FLAG, parseArgs, parserSpecOf, refuse, refuseInput } from "../runn
 import type { Command, CommandInput, CommandResult } from "../runner/types.ts";
 
 export const CREDENTIALS_USAGE = [
-  `Usage: log credentials save --provider <${CREDENTIAL_PROVIDERS.join("|")}> [--host <url>] [--homes <CC,CC|all>]`,
+  `Usage: log credentials save --provider <${CREDENTIAL_PROVIDERS.join("|")}> [--host <url>] [--homes <CC,CC|all>] [--path <file>]`,
   `       log credentials read --provider <${READABLE_PROVIDERS.join("|")}> [--json]`,
-  "save keeps a provider's keys in this machine's settings file, the same save as the console's Settings page: each key is typed in a masked prompt, never passed as a flag or printed, and is checked with the provider before it is written; nothing is written when the provider refuses it. --host and --homes are the browser provider's local API URL and allowed countries (default: what is saved now). read shows a provider's saved values that are not secret, the same read the console's form starts from.",
+  "save keeps a provider's keys in this machine's settings file, the same save as the console's Settings page: each key is typed in a masked prompt, never passed as a flag or printed, and is checked with the provider before it is written; nothing is written when the provider refuses it. --host and --homes are the browser provider's local API URL and allowed countries (default: what is saved now). --path is where Brave or Camouwolf is installed, checked to be there before it is saved. read shows a provider's saved values that are not secret, the same read the console's form starts from.",
 ].join("\n");
 
-const PUBLIC_FIELD_FLAGS: Readonly<Record<string, string>> = { ADSPOWER_HOST: "host", LOG_ADSPOWER_HOMES: "homes" };
+const PUBLIC_FIELD_FLAGS: Readonly<Record<string, string>> = { ADSPOWER_HOST: "host", LOG_ADSPOWER_HOMES: "homes", LOG_BRAVE_PATH: "path", LOG_CAMOUWOLF_PATH: "path" };
 
 export const CREDENTIALS_INPUT: CommandInput = {
   forms: [
@@ -28,6 +28,7 @@ export const CREDENTIALS_INPUT: CommandInput = {
         { name: "provider", kind: "enum", values: CREDENTIAL_PROVIDERS, required: true, refusal: "credentialInputInvalid", description: "Whose keys to save" },
         { name: "host", kind: "string", description: "The browser provider's local API URL (default: the saved one)" },
         { name: "homes", kind: "string", description: "The browser provider's allowed countries, two-letter codes or all (default: the saved ones)" },
+        { name: "path", kind: "string", description: "Where Brave or Camouwolf is installed on this machine (default: the saved one)" },
       ],
     },
     {
@@ -74,8 +75,8 @@ async function save(provider: CredentialProvider, flags: Record<string, string |
   const name = "credentials save";
   const env = credentialsDeps.env ?? process.env;
   const publicIds = credentialFields[provider].filter((f) => !f.secret).map((f) => f.id);
-  const given = Object.entries(PUBLIC_FIELD_FLAGS).filter(([, flag]) => typeof flags[flag] === "string");
-  if (given.some(([id]) => !publicIds.includes(id))) return refuse(name, "credentialInputInvalid", `${given.map(([, flag]) => `--${flag}`).join(", ")} is not a ${provider} field`);
+  const stray = [...new Set(Object.values(PUBLIC_FIELD_FLAGS))].filter((flag) => typeof flags[flag] === "string" && !publicIds.some((id) => PUBLIC_FIELD_FLAGS[id] === flag));
+  if (stray.length) return refuse(name, "credentialInputInvalid", `${stray.map((flag) => `--${flag}`).join(", ")} is not a ${provider} field`);
   if (!shouldPrompt(false, credentialsDeps.tty())) return refuse(name, "terminalOnly", "the keys are typed in a masked prompt, so it runs in a terminal (they are never passed as flags)");
   const saved = publicIds.length ? readConsoleCredentials({ provider }, env) : {};
   const values: Record<string, string> = Object.fromEntries(publicIds.map((id) => [id, typeof flags[PUBLIC_FIELD_FLAGS[id]] === "string" ? String(flags[PUBLIC_FIELD_FLAGS[id]]) : (saved[id] ?? "")]));
@@ -103,7 +104,7 @@ export const credentialsCommand: Command = {
   effect: "write",
   input: CREDENTIALS_INPUT,
   summary: "A provider's keys on this machine: save them from masked prompts, checked with the provider first, or read the values that are not secret",
-  args: "save --provider <p> [--host <url>] [--homes <list>] | read --provider <p> [--json]",
+  args: "save --provider <p> [--host <url>] [--homes <list>] [--path <file>] | read --provider <p> [--json]",
   async run(_context, argv) {
     const parsed = parseArgs(argv, parserSpecOf(CREDENTIALS_INPUT));
     if (!parsed.ok) return refuseInput("credentials", parsed.error, CREDENTIALS_USAGE);

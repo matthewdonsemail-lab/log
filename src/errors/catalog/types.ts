@@ -2672,6 +2672,13 @@ export const ERROR_CATALOG = {
     raisedIn: ['storage/secrets'],
     action: 'Save that secret again (its cookies save, credentials save or localAccount login); nothing was read from it.'
   },
+  browserPathNotFound: {
+    layer: 'tool',
+    meaning: 'No browser program is at the path given for Brave or Camouwolf. Nothing was saved.',
+    retryable: false,
+    raisedIn: ['auth/credentials'],
+    action: "Give the full path to the browser's program file on this machine, then save it again."
+  },
   browserProviderUnavailable: {
     layer: 'adsPower',
     meaning: "The browser provider's local API didn't answer at the address given. Nothing was saved.",

@@ -73,7 +73,7 @@ export function camouwolfInstall(deps: InstallDeps): BrowserInstall {
   const found = camouwolfPath(deps.env, deps.exists);
   if (found) return { installed: true, version: null, location: found, note: null };
   const own = deps.env[CAMOUWOLF_PATH_ENV]?.trim();
-  return { installed: false, version: null, location: null, note: own ? `Nothing at ${CAMOUWOLF_PATH_ENV} (${own})` : `Set ${CAMOUWOLF_PATH_ENV} to its path` };
+  return { installed: false, version: null, location: null, note: own ? `Nothing at ${CAMOUWOLF_PATH_ENV} (${own})` : "Its path isn't saved yet" };
 }
 
 export function adsPowerInstallDirs(deps: Pick<InstallDeps, "platform" | "env" | "home">): string[] {

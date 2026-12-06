@@ -1,12 +1,15 @@
+import { statSync } from "node:fs";
 import type { CredentialFetch, CredentialProvider } from "../types.ts";
-import { DEFAULT_ADSPOWER_HOST } from "../types.ts";
+import { BROWSER_PATH_PROVIDERS, DEFAULT_ADSPOWER_HOST } from "../types.ts";
+
+type KeyProvider = Exclude<CredentialProvider, "adsPower" | (typeof BROWSER_PATH_PROVIDERS)[number]>;
 
 type Probe = { url: string; headers?: Record<string, string>; body?: string; accepts: (body: Record<string, unknown> | unknown[]) => boolean };
 
-function probeOf(provider: Exclude<CredentialProvider, "adsPower">, values: Record<string, string>): Probe {
+function probeOf(provider: KeyProvider, values: Record<string, string>): Probe {
   const key = Object.values(values)[0] ?? "";
   const bearer = { Authorization: `Bearer ${key}` };
-  const probes: Record<Exclude<CredentialProvider, "adsPower">, Probe> = {
+  const probes: Record<KeyProvider, Probe> = {
     typesafe: { url: "https://api.typesafe.ai/v1/models", headers: bearer, accepts: (body) => "models" in body && Array.isArray(body.models) },
     subq: { url: "https://api.subq.ai/v1/models", headers: bearer, accepts: (body) => "data" in body && Array.isArray(body.data) },
     memelord: { url: "https://www.memelord.com/api/v1/image-tools", headers: bearer, accepts: (body) => !("success" in body) || body.success !== false },
@@ -36,9 +39,19 @@ async function adsPowerReachable(values: Record<string, string>, keyHeld: string
   if (!response.ok || answer?.code !== 0) throw new Error("browserProviderUnavailable");
 }
 
-export async function validateProviderCredentials(provider: CredentialProvider, values: Record<string, string>, options: { fetcher?: CredentialFetch; adsPowerKeyHeld?: string | null } = {}): Promise<void> {
+export function browserPathFound(values: Record<string, string>, isFile: (path: string) => boolean = (path) => statSync(path, { throwIfNoEntry: false })?.isFile() === true): void {
+  const path = Object.values(values)[0] ?? "";
+  if (!path || !isFile(path)) throw new Error("browserPathNotFound");
+}
+
+function isBrowserPathProvider(provider: CredentialProvider): provider is (typeof BROWSER_PATH_PROVIDERS)[number] {
+  return (BROWSER_PATH_PROVIDERS as readonly string[]).includes(provider);
+}
+
+export async function validateProviderCredentials(provider: CredentialProvider, values: Record<string, string>, options: { fetcher?: CredentialFetch; adsPowerKeyHeld?: string | null; isFile?: (path: string) => boolean } = {}): Promise<void> {
   const fetcher = options.fetcher ?? fetch;
   if (provider === "adsPower") return adsPowerReachable(values, options.adsPowerKeyHeld ?? null, fetcher);
+  if (isBrowserPathProvider(provider)) return browserPathFound(values, options.isFile);
   const probe = probeOf(provider, values);
   let response: Response;
   try {

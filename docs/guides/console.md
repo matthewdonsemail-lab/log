@@ -25,7 +25,7 @@ Each tool's own description carries its full usage, notes, live line and rules; 
 | `consoleEvents` | The newest log.db events and inference calls, filtered by kind… | `log console events [--kind <kind>] [--status <recorded\|succeeded\|failed\|unknown>] [--by <you\|log\|them>] [--platform <platform>] [--page <n>] [--pageSize <n>] [--json]` |
 | `consoleAiClients` | The MCP config for this machine for Claude Code, Codex, OpenCode… | `log console aiClients [--client <claudeCode\|codex\|opencode\|hermes\|grok>] [--json]` |
 | `consoleSettings` | Where log.db, runs, accounts and settings live, each account's… | `log console settings [--json]` |
-| `credentialsRead` | A provider's saved values that are not secret, the same read the… | `log credentials read --provider <adsPower> [--json]` |
+| `credentialsRead` | A provider's saved values that are not secret, the same read the… | `log credentials read --provider <adsPower\|brave\|camouwolf> [--json]` |
 
 ## The work, step by step: console
 

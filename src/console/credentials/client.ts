@@ -18,7 +18,7 @@ export async function saveConsoleCredentials(input: { provider?: unknown; values
   return result;
 }
 
-export const READABLE_PROVIDERS: readonly CredentialProvider[] = ["adsPower"];
+export const READABLE_PROVIDERS: readonly CredentialProvider[] = ["adsPower", "brave", "camouwolf"];
 
 export function readConsoleCredentials(input: { provider?: unknown }, env: Env = process.env): Record<string, string> {
   if (!(READABLE_PROVIDERS as readonly unknown[]).includes(input.provider)) throw new Error("credentialInputInvalid");
