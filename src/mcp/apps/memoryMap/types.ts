@@ -8,6 +8,7 @@ export const MEMORY_MAP_HEIGHT = 640;
 export const MEMORY_MAP_KIT_ENV = "LOG_MEMORY_MAP_KIT";
 export const MEMORY_MAP_KIT_WIDGET_DIR = "distWidget";
 export const MEMORY_MAP_WARM_MS = 1500;
+export const MEMORY_MAP_THREAD_WIDTH = 540;
 export const MEMORY_MAP_KIT_PARTS = { modules: "logKitModules", kit: "logKitScript", css: "logKitCss" } as const;
 export const MEMORY_MAP_PORT_ENV = "LOG_MEMORY_MAP_PORT";
 export const MEMORY_MAP_PORT = 5297;

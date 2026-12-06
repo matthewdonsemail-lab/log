@@ -92,6 +92,7 @@ function fitCards(frame: HTMLIFrameElement): void {
 function showLive(view: MapView): void {
   ready = true;
   root.classList.toggle("logCardsRoot", view.still);
+  root.classList.toggle("logThreadRoot", new URLSearchParams(view.search).get("log") === "thread");
   const frame = document.createElement("iframe");
   frame.title = view.still ? "Cards" : "Memory map";
   frame.src = URL.createObjectURL(new Blob([kitPage(view)], { type: "text/html;charset=utf-8" }));
