@@ -14,8 +14,11 @@ import { MCP_APP_MIME_TYPE, UI_EXTENSION_ID } from "../apps/browserView/index.ts
 import { CARDS } from "../apps/cards.ts";
 import { MACHINE_TOOL, REPORT_TOOL } from "../apps/report/index.ts";
 import { MAP_TOOL } from "../apps/report/types.ts";
+import { MEMORY_MAP_KIT_ENV, MEMORY_MAP_TOOL } from "../apps/memoryMap/types.ts";
 import { createLogMcpServer, TOOL_RESULT_SCHEMA } from "./index.ts";
 import { LOADS_EVERY_TOOL_MS } from "../../../scripts/tests/timeouts.ts";
+
+process.env[MEMORY_MAP_KIT_ENV] = "off";
 
 const HERMES = ["hermes", "agent"].join("-");
 const UI = { extensions: { [UI_EXTENSION_ID]: { mimeTypes: [MCP_APP_MIME_TYPE] } } };
@@ -27,6 +30,11 @@ const SAMPLES: Record<string, { args: Record<string, unknown>; ok: boolean }[]> 
     { args: { view: "network" }, ok: true },
     { args: { person: "nobody_here_at_all" }, ok: false },
     { args: { view: "sideways" }, ok: false },
+  ],
+  [MEMORY_MAP_TOOL]: [
+    { args: {}, ok: true },
+    { args: { query: "invoice", grouping: "people" }, ok: true },
+    { args: { person: "nobody_here_at_all" }, ok: false },
   ],
   [MAP_TOOL]: [
     { args: {}, ok: true },

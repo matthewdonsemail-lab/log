@@ -1,4 +1,4 @@
-import type { MemoryMap } from '../types'
+import type { MemoryMap, PersonThread } from '../types'
 
 export interface KitSource {
   id: string
@@ -101,4 +101,34 @@ export function kitMapOf(map: MemoryMap, looks: KitLooks = KIT_PLAIN_LOOKS, now:
     items.push({ key: `u-${items.length}`, kind: appKey(item.app), at: stamp, topic, title: item.title, preview: item.kind === 'note' ? item.body || item.preview : item.preview, by: item.kind === 'fact' ? (item.mine ? KIT_OWNER : item.person) : null, shape, place: item.source, lines })
   }
   return { me: 'You', rev: map.rev, sources, people, topics, items }
+}
+
+export interface KitSuggestion {
+  id: string
+  title: string
+  subtitle: string
+  ask: string
+}
+
+export interface KitThread {
+  me: string
+  rev: string
+  person: { name: string; picture: string }
+  app: { id: string; name: string; icon: string }
+  place: string
+  total: number
+  lines: [string, string, number][]
+  suggestions: KitSuggestion[]
+}
+
+export function kitThreadOf(thread: PersonThread, looks: KitLooks = KIT_PLAIN_LOOKS, now: Date = new Date()): KitThread {
+  const key = appKey(thread.app)
+  const lines = thread.lines.filter((line) => line.mine || line.who).map((line): [string, string, number] => [line.mine ? KIT_OWNER : (line.who as string), line.text, line.at ? Date.parse(line.at) : now.getTime()])
+  const where = `my chat with ${thread.person} on ${thread.app}`
+  const suggestions: KitSuggestion[] = [
+    { id: 'catchUp', title: `Catch me up on ${thread.person}`, subtitle: 'Where you left off and what is still open', ask: `Catch me up on ${where}: where we left off and what is still open.` },
+    { id: 'reply', title: `Draft a reply to ${thread.person}`, subtitle: 'You see it before anything is sent', ask: `Draft a reply to ${thread.person} on ${thread.app} from our chat. Show it to me first and send nothing.` },
+    ...thread.facts.map((fact, index) => ({ id: `fact${index}`, title: fact.title, subtitle: fact.text, ask: `Tell me more about this from ${where}: ${fact.text}` })),
+  ]
+  return { me: 'You', rev: thread.rev, person: { name: thread.person, picture: looks.pictureOf(thread.avatar) }, app: { id: KIT_APP_IDS[key] ?? key, name: thread.app, icon: looks.iconOf(key) }, place: `Your chat with ${thread.person} on ${thread.app}`, total: thread.total, lines, suggestions }
 }

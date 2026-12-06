@@ -12,6 +12,10 @@ export const MEMORY_MAP_KIT_FRAME = "App-CbtHwtX4.js#ContextMapPage";
 export const MEMORY_MAP_KIT_PATH = "depth";
 export const MEMORY_MAP_KIT_DATA_PATH = "/logMap.json";
 export const MEMORY_MAP_KIT_AVATAR_PATH = "/avatar/";
+export const MEMORY_MAP_KIT_THREAD_PATH = "/logThread.json";
+export const MEMORY_MAP_KIT_THREAD_VIEW = "thread";
+export const MEMORY_MAP_ASK_MESSAGE = "logAsk";
+export const MEMORY_MAP_ASK_MAX = 2000;
 
 export const MEMORY_MAP_OUTPUT_SCHEMA = {
   type: "object",
@@ -24,6 +28,10 @@ export const MEMORY_MAP_OUTPUT_SCHEMA = {
     media: { type: "number", description: "Described pictures and files" },
     regions: { type: "array", items: { type: "object", properties: { title: { type: "string" }, count: { type: "number" } }, required: ["title", "count"] }, description: "The biggest regions and how many memories each holds" },
     drawn: { type: "boolean", description: "Whether the map was drawn, or only given as text" },
+    person: { type: "string", description: "The person whose chat is shown, when person was passed" },
+    app: { type: "string", description: "The app that chat is on" },
+    messages: { type: "number", description: "Messages log holds in that chat" },
+    lines: { type: "array", items: { type: "object", properties: { who: { type: "string" }, text: { type: "string" }, at: { type: "string" } }, required: ["who", "text"] }, description: "The newest messages of that chat, oldest first" },
     error: { type: "string", description: "The refusal code, when the map was refused" },
   },
 } as const;

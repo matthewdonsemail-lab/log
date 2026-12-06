@@ -142,6 +142,12 @@ In an MCP Apps host the person already sees the view, so say what it means in a 
 
 `memoryMap` draws everything log remembers as a map the person moves around in: saved notes, facts about people, and described pictures and files. Regions are zoomed into, each memory gets a card when the person is close, and an open memory shows where it came from.
 
+Pass `person` (and `platform` to pick one app) to open that person's chat instead: the conversation as a thread, with suggestions to pick. What the person picks there arrives as their next message to you. Nothing is sent to the other person from it, so a reply is still drafted, shown and approved the usual way.
+
+```json
+{ "person": "Sam", "platform": "discord" }
+```
+
 ```json
 { "query": "invoice" }
 ```

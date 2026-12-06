@@ -1,10 +1,10 @@
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { fileURLToPath } from "node:url";
 import { db } from "../../../inbox/store/index.ts";
-import { kitMapOf } from "../../../memory/map/helpers/kitShape.ts";
-import { memoryMapOf, memoryMapText, regionsOf } from "../../../memory/map/index.ts";
+import { kitMapOf, kitThreadOf } from "../../../memory/map/helpers/kitShape.ts";
+import { memoryMapOf, memoryMapText, personThreadOf, regionsOf } from "../../../memory/map/index.ts";
 import { MEMORY_MAP_GROUPINGS, MEMORY_MAP_LIMITS } from "../../../memory/map/types.ts";
-import type { MemoryMap, MemoryMapGrouping } from "../../../memory/map/types.ts";
+import type { MemoryMap, MemoryMapGrouping, PersonThread, PersonThreadAsk } from "../../../memory/map/types.ts";
 import { rulesLine } from "../../server/helpers/agentRules.ts";
 import { guideLine } from "../../server/helpers/guides.ts";
 import { MCP_APP_MIME_TYPE } from "../browserView/types.ts";
@@ -12,7 +12,7 @@ import type { AppCsp } from "../meta.ts";
 import { appResourceMeta } from "../meta.ts";
 import { REPORT_VIEW_META_KEY } from "../report/types.ts";
 import { readBlobBytes } from "../../../storage/platform/index.ts";
-import { KIT_LOOKS, kitDist, kitMapUrl, kitOrigin, serveKit } from "./helpers/index.ts";
+import { KIT_LOOKS, kitDist, kitMapUrl, kitOrigin, kitThreadUrl, serveKit } from "./helpers/index.ts";
 import type { KitFeed } from "./helpers/index.ts";
 import { MEMORY_MAP_DESCRIPTION, MEMORY_MAP_KEEP_MS, MEMORY_MAP_KIT_ENV, MEMORY_MAP_OUTPUT_SCHEMA, MEMORY_MAP_TOOL, MEMORY_MAP_URI } from "./types.ts";
 
@@ -41,16 +41,18 @@ export interface MemoryMapView {
   [key: string]: unknown;
   url: string;
   rev: string;
+  ask: Record<string, unknown>;
 }
 
 export interface MemoryMapDeps {
   read: (ask: { query: string | null; limit: number | null }) => MemoryMap;
+  thread: (ask: PersonThreadAsk) => PersonThread | null;
   kit: () => string | null;
   serve: (dist: string, feed: KitFeed) => string;
   avatar: (hash: string) => Uint8Array | null;
 }
 
-export const MEMORY_MAP_DEPS: MemoryMapDeps = { read: (ask) => memoryMapOf(db(), ask), kit: () => kitDist(), serve: (dist, feed) => serveKit(dist, feed), avatar: (hash) => readBlobBytes(db(), hash) };
+export const MEMORY_MAP_DEPS: MemoryMapDeps = { read: (ask) => memoryMapOf(db(), ask), thread: (ask) => personThreadOf(db(), ask), kit: () => kitDist(), serve: (dist, feed) => serveKit(dist, feed), avatar: (hash) => readBlobBytes(db(), hash) };
 
 export const memoryMapCsp = (): AppCsp => ({ connectDomains: [], resourceDomains: [], frameDomains: [kitOrigin()] });
 
@@ -61,8 +63,9 @@ export function memoryMapTool(): MemoryMapToolDefinition {
     description: [
       "Draw the memory map in the chat: everything log remembers (saved notes, facts about people, described pictures and files) as regions the owner zooms into, by topics, time, apps or people, with a card for each memory and the platform it came from.",
       "Pass query to keep only the memories that match. grouping only shapes the text version; the drawn map switches views itself.",
+      "Pass person (and platform to pick one app) to open that person's chat instead of the map: the conversation as a thread with suggestions to pick. What the owner picks there comes to you as their next message; nothing is sent to the person.",
       `It reads the workspace's log.db only and sends nothing; the map stays open and picks up new memories by itself. It is drawn by the map kit on this computer (${MEMORY_MAP_KIT_ENV} names its folder); without it, and on hosts that can't draw, the regions come back as text.`,
-      'Example: {"query":"invoice"}',
+      'Example: {"query":"invoice"} or {"person":"Sam","platform":"discord"}',
       guideLine("ui"),
       rulesLine(MEMORY_MAP_TOOL),
     ].join("\n"),
@@ -71,6 +74,8 @@ export function memoryMapTool(): MemoryMapToolDefinition {
       properties: {
         grouping: { type: "string", enum: [...MEMORY_MAP_GROUPINGS], description: "How to group the text version (default topics)" },
         query: { type: "string", maxLength: MEMORY_MAP_LIMITS.query, description: "Words to look for; only matching memories are drawn" },
+        person: { type: "string", maxLength: MEMORY_MAP_LIMITS.person, description: "A person's name or handle: opens the chat with them instead of the map" },
+        platform: { type: "string", maxLength: MEMORY_MAP_LIMITS.person, description: "With person: the app to open their chat on (default the one they last wrote on)" },
         limit: { type: "number", minimum: 1, maximum: MEMORY_MAP_LIMITS.maxItems, description: `How many memories to draw, newest first (default ${MEMORY_MAP_LIMITS.items})` },
       },
       additionalProperties: false,
@@ -79,6 +84,8 @@ export function memoryMapTool(): MemoryMapToolDefinition {
     annotations: { title: "Memory map", readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   };
 }
+
+const THREAD_TEXT_LINES = 30;
 
 const line = (value: unknown, max: number): string | null => (typeof value === "string" && value.trim() ? value.trim().slice(0, max) : null);
 
@@ -91,27 +98,55 @@ export function memoryMapSummary(map: MemoryMap, grouping: MemoryMapGrouping): R
 }
 
 let kept: { key: string; at: number; map: unknown } | null = null;
+let mapAsk: { query: string | null; limit: number | null } = { query: null, limit: null };
+
+function feedOf(deps: MemoryMapDeps): KitFeed {
+  return {
+    read: () => {
+      const key = `${mapAsk.query ?? ""}|${mapAsk.limit ?? ""}`;
+      if (kept && kept.key === key && Date.now() - kept.at < MEMORY_MAP_KEEP_MS) return kept.map;
+      kept = { key, at: Date.now(), map: kitMapOf(deps.read(mapAsk), KIT_LOOKS) };
+      return kept.map;
+    },
+    thread: (ask) => {
+      const thread = deps.thread(ask);
+      return thread ? kitThreadOf(thread, KIT_LOOKS) : null;
+    },
+    avatar: deps.avatar,
+  };
+}
+
+export function threadText(thread: PersonThread): string {
+  const lines = thread.lines.slice(-THREAD_TEXT_LINES).map((each) => `${each.mine ? "You" : (each.who ?? thread.person)}: ${each.text}`);
+  return [`Your chat with ${thread.person} on ${thread.app}: ${thread.total} messages, the newest ${lines.length} below.`, ...lines].join("\n");
+}
+
+function runPersonThread(person: string, platform: string | null, ui: boolean, deps: MemoryMapDeps): CallToolResult {
+  const thread = deps.thread({ person, platform });
+  if (!thread) return { content: [{ type: "text", text: `log holds no chat with "${person}"${platform ? ` on ${platform}` : ""}. Try their handle, or leave platform out.` }], structuredContent: { drawn: false, error: "noChatWithPerson" }, isError: true };
+  const summary = { person: thread.person, app: thread.app, messages: thread.total, lines: thread.lines.slice(-THREAD_TEXT_LINES).map((each) => ({ who: each.mine ? "You" : (each.who ?? thread.person), text: each.text, ...(each.at ? { at: each.at } : {}) })) };
+  const dist = ui ? deps.kit() : null;
+  if (!dist) return { content: [{ type: "text", text: threadText(thread) }], structuredContent: { ...summary, drawn: false } };
+  const origin = deps.serve(dist, feedOf(deps));
+  const view: MemoryMapView = { url: kitThreadUrl(origin, { person: thread.person, platform: thread.platform }, thread.rev), rev: `thread:${thread.rev}`, ask: { person: thread.person, platform: thread.platform } };
+  return { content: [{ type: "text", text: `${threadText(thread)}\nThe chat is shown to the person as a thread with suggestions to pick. Say what stands out in a sentence or two; send nothing to ${thread.person} unless the owner asks.` }], structuredContent: { ...summary, drawn: true }, _meta: { [REPORT_VIEW_META_KEY]: view } };
+}
 
 export function runMemoryMap(input: unknown, ui: boolean, deps: MemoryMapDeps = MEMORY_MAP_DEPS): CallToolResult {
   const given = (input ?? {}) as Record<string, unknown>;
+  const person = line(given.person, MEMORY_MAP_LIMITS.person);
+  if (person) return runPersonThread(person, line(given.platform, MEMORY_MAP_LIMITS.person), ui, deps);
   const grouping = groupingOf(given.grouping);
   const limit = typeof given.limit === "number" && Number.isFinite(given.limit) ? given.limit : null;
-  const map = deps.read({ query: line(given.query, MEMORY_MAP_LIMITS.query), limit });
+  const query = line(given.query, MEMORY_MAP_LIMITS.query);
+  const map = deps.read({ query, limit });
   const summary = memoryMapSummary(map, grouping);
   const dist = ui ? deps.kit() : null;
   if (!dist) return { content: [{ type: "text", text: memoryMapText(map, grouping) }], structuredContent: { ...summary, drawn: false } };
-  const query = line(given.query, MEMORY_MAP_LIMITS.query);
-  const key = `${query ?? ""}|${limit ?? ""}`;
-  kept = { key, at: Date.now(), map: kitMapOf(map, KIT_LOOKS) };
-  const origin = deps.serve(dist, {
-    read: () => {
-      if (kept && kept.key === key && Date.now() - kept.at < MEMORY_MAP_KEEP_MS) return kept.map;
-      kept = { key, at: Date.now(), map: kitMapOf(deps.read({ query, limit }), KIT_LOOKS) };
-      return kept.map;
-    },
-    avatar: deps.avatar,
-  });
-  const view: MemoryMapView = { url: kitMapUrl(origin, map.rev), rev: map.rev };
+  mapAsk = { query, limit };
+  kept = { key: `${query ?? ""}|${limit ?? ""}`, at: Date.now(), map: kitMapOf(map, KIT_LOOKS) };
+  const origin = deps.serve(dist, feedOf(deps));
+  const view: MemoryMapView = { url: kitMapUrl(origin, map.rev), rev: map.rev, ask: { ...(query ? { query } : {}), ...(limit ? { limit } : {}) } };
   const said = map.counts.shown ? `The memory map is shown to the person with ${map.counts.shown} of ${map.counts.total} memories. Say what stands out in a sentence or two, not the counts again.` : "The memory map is shown, and it is empty: log holds no notes, facts or described pictures yet.";
   return { content: [{ type: "text", text: said }], structuredContent: { ...summary, drawn: true }, _meta: { [REPORT_VIEW_META_KEY]: view } };
 }

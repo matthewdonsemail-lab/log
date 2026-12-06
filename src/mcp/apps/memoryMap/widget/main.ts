@@ -1,10 +1,11 @@
 import { App as HostApp, applyDocumentTheme } from "@modelcontextprotocol/ext-apps";
 import type { McpUiHostContext } from "@modelcontextprotocol/ext-apps";
-import { MEMORY_MAP_DATA_ID, MEMORY_MAP_REFRESH_MS, MEMORY_MAP_TOOL } from "../types.ts";
+import { MEMORY_MAP_ASK_MAX, MEMORY_MAP_ASK_MESSAGE, MEMORY_MAP_DATA_ID, MEMORY_MAP_REFRESH_MS, MEMORY_MAP_TOOL } from "../types.ts";
 
 interface MapView {
   url: string;
   rev: string;
+  ask: Record<string, unknown>;
 }
 
 interface ToolAnswer {
@@ -32,7 +33,7 @@ function themed(context: McpUiHostContext | undefined): void {
 
 function viewOf(answer: ToolAnswer | null | undefined): MapView | null {
   const view = answer?._meta?.[VIEW_KEY] as Partial<MapView> | undefined;
-  return view && typeof view.url === "string" && typeof view.rev === "string" ? { url: view.url, rev: view.rev } : null;
+  return view && typeof view.url === "string" && typeof view.rev === "string" ? { url: view.url, rev: view.rev, ask: view.ask && typeof view.ask === "object" ? view.ask : {} } : null;
 }
 
 function show(view: MapView | null): void {
@@ -53,9 +54,19 @@ function show(view: MapView | null): void {
 
 async function refresh(): Promise<void> {
   try {
-    show(viewOf((await app.callServerTool({ name: MEMORY_MAP_TOOL, arguments: {} })) as ToolAnswer));
+    show(viewOf((await app.callServerTool({ name: MEMORY_MAP_TOOL, arguments: shown?.ask ?? {} })) as ToolAnswer));
   } catch {}
 }
+
+function asked(event: MessageEvent): void {
+  const frame = root.querySelector("iframe");
+  if (!frame || !shown || event.source !== frame.contentWindow || event.origin !== new URL(shown.url).origin) return;
+  const text = (event.data as Record<string, unknown> | null)?.[MEMORY_MAP_ASK_MESSAGE];
+  if (typeof text !== "string" || !text.trim()) return;
+  void app.sendMessage({ role: "user", content: [{ type: "text", text: text.trim().slice(0, MEMORY_MAP_ASK_MAX) }] }).catch(() => {});
+}
+
+window.addEventListener("message", asked);
 
 app.ontoolresult = (result) => show(viewOf(result as ToolAnswer));
 app.onhostcontextchanged = (context) => themed(context as McpUiHostContext);

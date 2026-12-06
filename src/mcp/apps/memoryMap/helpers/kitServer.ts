@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { join, normalize, sep } from "node:path";
-import { MEMORY_MAP_KIT_AVATAR_PATH, MEMORY_MAP_KIT_DATA_PATH, MEMORY_MAP_KIT_ENV, MEMORY_MAP_KIT_FRAME, MEMORY_MAP_KIT_PATH, MEMORY_MAP_PORT, MEMORY_MAP_PORT_ENV } from "../types.ts";
+import { MEMORY_MAP_KIT_AVATAR_PATH, MEMORY_MAP_KIT_DATA_PATH, MEMORY_MAP_KIT_ENV, MEMORY_MAP_KIT_FRAME, MEMORY_MAP_KIT_PATH, MEMORY_MAP_KIT_THREAD_PATH, MEMORY_MAP_KIT_THREAD_VIEW, MEMORY_MAP_PORT, MEMORY_MAP_PORT_ENV } from "../types.ts";
 
 export function kitDist(env: Record<string, string | undefined> = process.env): string | null {
   const root = env[MEMORY_MAP_KIT_ENV]?.trim();
@@ -27,8 +27,13 @@ export function kitFilePath(dist: string, pathname: string): string | null {
   return wanted === dist || wanted.startsWith(dist + sep) ? wanted : null;
 }
 
+export function kitThreadUrl(origin: string, ask: { person: string; platform: string | null }, rev: string): string {
+  return `${origin}/?log=${MEMORY_MAP_KIT_THREAD_VIEW}&person=${encodeURIComponent(ask.person)}${ask.platform ? `&platform=${encodeURIComponent(ask.platform)}` : ""}&rev=${encodeURIComponent(rev)}`;
+}
+
 export interface KitFeed {
   read: () => unknown;
+  thread: (ask: { person: string; platform: string | null }) => unknown;
   avatar: (hash: string) => Uint8Array | null;
 }
 
@@ -58,6 +63,10 @@ export function serveKit(dist: string, feed: KitFeed, env: Record<string, string
         const url = new URL(request.url);
         if (!serving) return new Response("notServing", { status: 503 });
         if (url.pathname === MEMORY_MAP_KIT_DATA_PATH) return Response.json(serving.feed.read(), { headers: { "cache-control": "no-store" } });
+        if (url.pathname === MEMORY_MAP_KIT_THREAD_PATH) {
+          const thread = serving.feed.thread({ person: url.searchParams.get("person") ?? "", platform: url.searchParams.get("platform") });
+          return thread ? Response.json(thread, { headers: { "cache-control": "no-store" } }) : new Response("notFound", { status: 404 });
+        }
         if (url.pathname.startsWith(MEMORY_MAP_KIT_AVATAR_PATH)) return avatarAnswer(serving.feed, url.pathname.slice(MEMORY_MAP_KIT_AVATAR_PATH.length));
         const path = kitFilePath(serving.dist, url.pathname);
         if (!path) return new Response("outsideKit", { status: 403 });

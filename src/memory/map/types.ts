@@ -4,7 +4,7 @@ export type MemoryMapGrouping = (typeof MEMORY_MAP_GROUPINGS)[number]
 export const MEMORY_MAP_KINDS = ['note', 'fact', 'media'] as const
 export type MemoryMapKind = (typeof MEMORY_MAP_KINDS)[number]
 
-export const MEMORY_MAP_LIMITS = { items: 1200, maxItems: 3000, title: 80, preview: 140, body: 420, query: 120, regions: 60, linesBefore: 5, linesAfter: 2, line: 240 } as const
+export const MEMORY_MAP_LIMITS = { items: 1200, maxItems: 3000, title: 80, preview: 140, body: 420, query: 120, regions: 60, linesBefore: 5, linesAfter: 2, line: 240, person: 80, threadLines: 80, threadLine: 1200, threadFacts: 2, threadMatches: 12 } as const
 
 export const MEMORY_MAP_GROUPING_WORDS: Readonly<Record<MemoryMapGrouping, string>> = { topics: 'Topics', time: 'Time', apps: 'Apps', people: 'People' }
 
@@ -20,6 +20,30 @@ export const MEMORY_MAP_NO_PERSON = 'No one in particular'
 export const MEMORY_MAP_NO_DATE = 'No date'
 export const MEMORY_MAP_OWN_APP = 'log'
 export const MEMORY_MAP_REST = 'Everything else'
+
+export interface PersonThreadFact {
+  slot: string
+  title: string
+  text: string
+}
+
+export interface PersonThread {
+  person: string
+  app: string
+  platform: string
+  account: string
+  conversationId: string
+  avatar: string | null
+  lines: MemoryMapLine[]
+  facts: PersonThreadFact[]
+  total: number
+  rev: string
+}
+
+export interface PersonThreadAsk {
+  person: string
+  platform?: string | null
+}
 
 export interface MemoryMapLine {
   who: string | null

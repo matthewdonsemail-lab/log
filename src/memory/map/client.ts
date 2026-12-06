@@ -4,7 +4,7 @@ import { placeNameOf } from '../../storage/platform/helpers/places'
 import { logDbMemoryStore } from '../helpers/store'
 import { matchesQuery, regionsOf } from './helpers/index'
 import { FACT_TITLES, FACT_TOPICS, MEDIA_TOPICS, MEDIA_WORDS, OWNER_SLOTS, MEMORY_MAP_GROUPING_WORDS, MEMORY_MAP_LIMITS, MEMORY_MAP_OWN_APP, NOTE_TOPICS } from './types'
-import type { MemoryMap, MemoryMapAsk, MemoryMapGrouping, MemoryMapItem, MemoryMapLine } from './types'
+import type { MemoryMap, MemoryMapAsk, MemoryMapGrouping, MemoryMapItem, MemoryMapLine, PersonThread, PersonThreadAsk } from './types'
 
 interface FactLine {
   factId: string
@@ -119,12 +119,78 @@ function namedIn(handle: Database, room: ChatRoom | null, text: string): string 
     .replace(/<a?:([A-Za-z0-9_]{1,40}):\d{5,25}>/g, ':$1:')
 }
 
+const linePick = (handle: Database): string =>
+  `SELECT m.senderLabel AS senderLabel, m.fromOwner AS fromOwner, m.text AS text, m.sentAtMs AS sentAtMs, ${tableExists(handle, 'identityProfiles') ? 'a.avatarHash' : 'NULL'} AS avatarHash, p.name AS personName, i.displayName AS displayName, i.handle AS handle FROM messages m LEFT JOIN identities i ON i.platform = m.senderPlatform AND i.userId = m.senderUserId${linkedPerson(handle, 'i', { platform: 'm.senderPlatform', userId: 'm.senderUserId' })}${tableExists(handle, 'identityProfiles') ? ' LEFT JOIN identityProfiles a ON a.platform = m.senderPlatform AND a.userId = m.senderUserId' : ''}`
+
+const lineOf = (handle: Database, room: ChatRoom | null, most: number) => (line: ChatLine): MemoryMapLine => ({ who: line.fromOwner ? null : readableName(line.personName, line.displayName, line.handle, line.senderLabel), mine: Boolean(line.fromOwner), text: cut(namedIn(handle, room, line.text ?? ''), most), at: line.sentAtMs ? new Date(line.sentAtMs).toISOString() : null, avatar: line.fromOwner ? null : line.avatarHash })
+
 function linesAround(handle: Database, chatId: number | string | null, atMs: number | null, room: ChatRoom | null): MemoryMapLine[] {
   if (chatId === null || atMs === null || !Number.isFinite(atMs) || !tableExists(handle, 'messages')) return []
-  const picked = `SELECT m.senderLabel AS senderLabel, m.fromOwner AS fromOwner, m.text AS text, m.sentAtMs AS sentAtMs, ${tableExists(handle, 'identityProfiles') ? 'a.avatarHash' : 'NULL'} AS avatarHash, p.name AS personName, i.displayName AS displayName, i.handle AS handle FROM messages m LEFT JOIN identities i ON i.platform = m.senderPlatform AND i.userId = m.senderUserId${linkedPerson(handle, 'i', { platform: 'm.senderPlatform', userId: 'm.senderUserId' })}${tableExists(handle, 'identityProfiles') ? ' LEFT JOIN identityProfiles a ON a.platform = m.senderPlatform AND a.userId = m.senderUserId' : ''}`
+  const picked = linePick(handle)
   const before = handle.prepare(`${picked} WHERE m.chatId = ? AND m.sentAtMs <= ? AND m.text IS NOT NULL AND m.text != '' ORDER BY m.sentAtMs DESC LIMIT ?`).all(chatId, atMs, MEMORY_MAP_LIMITS.linesBefore) as ChatLine[]
   const after = handle.prepare(`${picked} WHERE m.chatId = ? AND m.sentAtMs > ? AND m.text IS NOT NULL AND m.text != '' ORDER BY m.sentAtMs ASC LIMIT ?`).all(chatId, atMs, MEMORY_MAP_LIMITS.linesAfter) as ChatLine[]
-  return [...before.reverse(), ...after].map((line) => ({ who: line.fromOwner ? null : readableName(line.personName, line.displayName, line.handle, line.senderLabel), mine: Boolean(line.fromOwner), text: cut(namedIn(handle, room, line.text ?? ''), MEMORY_MAP_LIMITS.line), at: line.sentAtMs ? new Date(line.sentAtMs).toISOString() : null, avatar: line.fromOwner ? null : line.avatarHash }))
+  return [...before.reverse(), ...after].map(lineOf(handle, room, MEMORY_MAP_LIMITS.line))
+}
+
+interface KnownIdentity {
+  platform: string
+  userId: string
+  handle: string | null
+  displayName: string | null
+  personName: string | null
+}
+
+interface DirectChat {
+  chatId: number | string
+  platform: string
+  account: string
+  conversationId: string
+  lastAtMs: number | null
+  total: number
+}
+
+function identitiesNamed(handle: Database, wanted: string, platform: string | null): KnownIdentity[] {
+  const picked = `SELECT i.platform AS platform, i.userId AS userId, i.handle AS handle, i.displayName AS displayName, p.name AS personName FROM identities i${linkedPerson(handle, 'i', { platform: 'i.platform', userId: 'i.userId' })}`
+  const onPlatform = platform ? ' AND i.platform = ?' : ''
+  const exact = handle.prepare(`${picked} WHERE (lower(p.name) = ? OR lower(i.displayName) = ? OR lower(replace(i.handle, '@', '')) = ?)${onPlatform} LIMIT ?`).all(wanted, wanted, wanted, ...(platform ? [platform] : []), MEMORY_MAP_LIMITS.threadMatches) as KnownIdentity[]
+  if (exact.length) return exact
+  const close = `%${wanted.replace(/[%_]/g, '')}%`
+  return handle.prepare(`${picked} WHERE (lower(p.name) LIKE ? OR lower(i.displayName) LIKE ? OR lower(i.handle) LIKE ?)${onPlatform} LIMIT ?`).all(close, close, close, ...(platform ? [platform] : []), MEMORY_MAP_LIMITS.threadMatches) as KnownIdentity[]
+}
+
+function directChatOf(handle: Database, identity: KnownIdentity): DirectChat | null {
+  return (handle.prepare("SELECT c.chatId AS chatId, c.platform AS platform, c.account AS account, c.conversationId AS conversationId, MAX(m.sentAtMs) AS lastAtMs, (SELECT COUNT(*) FROM messages n WHERE n.chatId = c.chatId) AS total FROM messages m JOIN chats c ON c.chatId = m.chatId WHERE c.kind = 'dm' AND m.senderPlatform = ? AND m.senderUserId = ? AND m.fromOwner = 0 GROUP BY c.chatId ORDER BY lastAtMs DESC LIMIT 1").get(identity.platform, identity.userId) as DirectChat | null) ?? null
+}
+
+export function personThreadOf(handle: Database, ask: PersonThreadAsk): PersonThread | null {
+  const wanted = nameKey(ask.person).slice(0, MEMORY_MAP_LIMITS.person)
+  if (!wanted || !tableExists(handle, 'messages') || !tableExists(handle, 'identities') || !tableExists(handle, 'chats')) return null
+  if (hatedNow(handle).has(wanted)) return null
+  const found = identitiesNamed(handle, wanted, ask.platform?.trim().toLowerCase() || null)
+    .map((identity) => ({ identity, chat: directChatOf(handle, identity) }))
+    .filter((each): each is { identity: KnownIdentity; chat: DirectChat } => each.chat !== null)
+    .sort((a, b) => (b.chat.lastAtMs ?? 0) - (a.chat.lastAtMs ?? 0))[0]
+  if (!found) return null
+  const { identity, chat } = found
+  const person = readableName(identity.personName, identity.displayName, identity.handle) ?? ask.person.trim()
+  if (hatedNow(handle).has(nameKey(person))) return null
+  const rows = handle.prepare(`${linePick(handle)} WHERE m.chatId = ? AND m.text IS NOT NULL AND m.text != '' ORDER BY m.sentAtMs DESC LIMIT ?`).all(chat.chatId, MEMORY_MAP_LIMITS.threadLines) as ChatLine[]
+  const facts = tableExists(handle, 'personFacts')
+    ? (handle.prepare('SELECT slot, text FROM personFacts WHERE platform = ? AND userId = ? AND closedAt IS NULL ORDER BY validFrom DESC LIMIT ?').all(identity.platform, identity.userId, MEMORY_MAP_LIMITS.threadFacts) as { slot: string; text: string }[])
+    : []
+  const avatar = tableExists(handle, 'identityProfiles') ? ((handle.prepare('SELECT avatarHash FROM identityProfiles WHERE platform = ? AND userId = ?').get(identity.platform, identity.userId) as { avatarHash: string | null } | null)?.avatarHash ?? null) : null
+  return {
+    person,
+    app: appOf(chat.platform),
+    platform: chat.platform,
+    account: chat.account,
+    conversationId: chat.conversationId,
+    avatar,
+    lines: rows.reverse().map(lineOf(handle, chat, MEMORY_MAP_LIMITS.threadLine)),
+    facts: facts.map((fact) => ({ slot: fact.slot, title: FACT_TITLES[fact.slot]?.(person) ?? person, text: cut(fact.text, MEMORY_MAP_LIMITS.preview) })),
+    total: chat.total,
+    rev: `${chat.chatId}:${chat.total}:${chat.lastAtMs ?? 0}`,
+  }
 }
 
 function spotOf(handle: Database, messageKey: string | null): ChatSpot | null {
