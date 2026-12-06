@@ -9,6 +9,7 @@ import type { BlockStore } from '../sessionBlocks/index'
 import { pageStateTurn } from '../pageState/client'
 import { readOpenBrowsers } from '../../browser/inspect/index'
 import { diskFree, servedRunsBytes, storageVerdict } from '../../browser/runStore/index'
+import { extraWorktreeCount, worktreeNotice } from '../../release/worktrees/index'
 import { agentNotice, refreshInBackground } from '../../release/check/index'
 import { engineContext } from '../../directApi/engine/index'
 import { codeStampWatcher, localChangesLine, staleServerLine, uncommittedFiles, uncommittedFilesAsync } from '../../mcp/freshness/index'
@@ -50,7 +51,12 @@ export function resumedSession(event: HookEvent | undefined, raw: string): boole
   return event === 'SessionStart' && sourceOf(raw) !== 'startup'
 }
 
-export function storageAnswer(raw = '', verdict: () => string | null = () => storageVerdict(servedRunsBytes(), diskFree()), options: BlockOptions = {}): HookAnswer {
+export function storageAndWorktrees(): string | null {
+  const said = [storageVerdict(servedRunsBytes(), diskFree()), worktreeNotice(extraWorktreeCount(process.cwd()))].filter(Boolean)
+  return said.length ? said.join(' ') : null
+}
+
+export function storageAnswer(raw = '', verdict: () => string | null = storageAndWorktrees, options: BlockOptions = {}): HookAnswer {
   const said = verdict() ?? ''
   const text = [freshBlock('storage', sessionIdOf(raw), said, numbersOut(said), options.store, resumedSession(options.event, raw)), updateNoticeOf(raw)].filter(Boolean).join('\n')
   return text ? { context: text } : {}

@@ -42,6 +42,12 @@ from browser import proxyGate
   - its schema (`src/<name>/schema.yaml`).
 - The list lives in `src/scaffold/platform/helpers/console.ts`. `bun run check:platforms` (lefthook pre-commit) reads the same list and refuses the commit until each piece is there.
 
+## Worktrees
+
+- Work in the main checkout when you can. A session that needs its own copy (a git worktree) leaves it once its PR is merged; nothing should sit beside the main checkout for work that's already in main.
+- `bun run worktrees:prune` lists every copy and why each is kept or can go; `--apply` removes the finished ones. A copy goes only when it has no unsaved changes, wasn't used in the last 12 hours, and its work is in `origin/main` or its PR was merged. Links inside it (a `node_modules` pointing at the main checkout) are unlinked first, so removing it never reaches what they point to.
+- The `post-merge` hook runs it with `--apply` after every pull or merge, and the session-start storage notice says when three or more copies are waiting. The code is `src/release/worktrees/`.
+
 ## A new script
 
 - Put it in its domain folder under `scripts/`; its repo root is two folders up (`join(import.meta.dir, "..", "..")`) and `src` is `../../src/`.

@@ -194,6 +194,11 @@ post-commit:
     commitLog:
       run: node scripts/commitLog/commitLog.mjs --committed
 
+post-merge:
+  commands:
+    worktrees:
+      run: bun scripts/git/pruneWorktrees.ts --apply --quiet
+
 pre-push:
   jobs:
     - name: clientDocs

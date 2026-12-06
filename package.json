@@ -79,6 +79,7 @@
     "check:slackTransport": "bun scripts/checks/checkSlackTransport.ts",
     "check:instagramTransport": "bun scripts/checks/checkInstagramTransport.ts",
     "check:platforms": "bun scripts/checks/checkPlatforms.ts",
+    "worktrees:prune": "bun scripts/git/pruneWorktrees.ts",
     "check:platformSchemas": "bun scripts/checks/checkPlatformSchemas.ts",
     "check:agnostic": "bun scripts/checks/checkAgnostic.ts",
     "check:agentWording": "bun scripts/checks/checkAgentWording.ts",
