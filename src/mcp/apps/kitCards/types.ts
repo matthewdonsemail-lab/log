@@ -1,3 +1,5 @@
+import { KIT_RECIPE_KINDS, KIT_RECIPE_LIMITS } from "./recipes/types.ts";
+
 export const KIT_CARDS_TOOL = "showCards";
 export const KIT_CARDS_PATH = "/logCards.json";
 export const KIT_CARDS_VIEW = "cards";
@@ -235,6 +237,12 @@ export const KIT_ITEM_SCHEMA = {
 export const KIT_CARDS_INPUT_SCHEMA = {
   type: "object",
   properties: {
+    from: {
+      type: "array",
+      maxItems: KIT_RECIPE_LIMITS.from,
+      description: "Instead of writing cards, name what they are about and log builds them from its own records and the Relate graph: waiting (a chat waiting on the owner's reply: their face, what they sent since the owner last wrote, the rooms you share, and Draft a reply; pass draft to get Send and Discard), person (who they are: their last message, how much you talk and when, what log knows about them, shared rooms and who could introduce you) or promise (each promise or debt log holds, one line each, about the person or words in name).",
+      items: { type: "object", properties: { kind: { type: "string", enum: [...KIT_RECIPE_KINDS] }, name: { ...TEXT, description: "Who it is about, or for promise the words to look for" }, chat: { ...TEXT, description: "waiting, person: the exact conversation id a hook gave; a group chat works for waiting" }, platform: { ...TEXT, description: "One app, e.g. discord" }, account: { ...TEXT, description: "The owner's account the chat is on, as a hook gave it" }, draft: { ...TEXT, description: "waiting: a reply already written, shown for the owner to send" } }, required: ["kind"] },
+    },
     title: { ...TEXT, maxLength: KIT_CARDS_LIMITS.title, description: "A line above the cards" },
     cards: {
       type: "array",
@@ -322,7 +330,6 @@ export const KIT_CARDS_INPUT_SCHEMA = {
       },
     },
   },
-  required: ["cards"],
   additionalProperties: false,
 } as const;
 

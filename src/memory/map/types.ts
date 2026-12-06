@@ -38,11 +38,18 @@ export interface PersonThread {
   facts: PersonThreadFact[]
   total: number
   rev: string
+  group?: boolean
 }
 
 export interface PersonThreadAsk {
   person: string
   platform?: string | null
+}
+
+export interface ChatThreadAsk {
+  conversationId: string
+  platform?: string | null
+  account?: string | null
 }
 
 export interface MemoryMapLine {

@@ -170,6 +170,14 @@ Each part is a block that fits many kinds of data, not only the example it was d
 
 A row's `end` stays quiet when it is a word ("Going") and goes bold when it is a figure ("-$240"), green when it starts with +; `on: true` tints the row. An `app` lead takes more `platforms`: two show as a badge on its corner, three fan out behind it. A `date` lead is a calendar leaf with the month and day.
 
+To show something log holds, pass `from` instead of writing the cards, and log builds them from log.db and the Relate graph:
+
+- `{ "kind": "waiting", "chat": "<conversation id>", "platform": "instagram", "account": "<account>" }`: a chat waiting on the owner. In a direct chat it shows their face, what they sent since the owner last wrote, and the rooms you share. In a group chat each person shows on one line. Add `draft` for Send and Discard
+- `{ "kind": "person", "name": "Sam" }`: who someone is: their last message, how much you talk and when, what log knows about them, shared rooms and who could introduce you
+- `{ "kind": "promise", "name": "Sam" }`: each promise or debt with them, one line each
+
+A hook gives the chat id, so pass `chat` with the same `platform` and `account`; `name` works when there is no id. When the cards are drawn, the answer to the agent is one line per card, so nothing is read twice.
+
 A `person` lead takes a name and platform; log adds their picture and the platform's badge. Each button's `ask` is what pressing it says to you, as their next message. A draft they edited comes with it, so send the edited text. Nothing is sent to anyone from a card.
 
 ```json

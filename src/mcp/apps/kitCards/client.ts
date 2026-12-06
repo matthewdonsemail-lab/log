@@ -5,6 +5,12 @@ import { guideLine } from "../../server/helpers/guides.ts";
 import { MEMORY_MAP_DEPS } from "../memoryMap/client.ts";
 import type { MemoryMapDeps } from "../memoryMap/client.ts";
 import { KIT_LOOKS } from "../memoryMap/helpers/index.ts";
+import { relateContexts } from "../../../relate/graph/index.ts";
+import { db } from "../../../inbox/store/index.ts";
+import { chatThreadOf, promiseItems } from "../../../memory/map/index.ts";
+import { placeNameOf } from "../../../storage/platform/helpers/places.ts";
+import { recipeCards } from "./recipes/index.ts";
+import type { KitRecipeDeps } from "./recipes/index.ts";
 import { MEMORY_MAP_KIT_ENV } from "../memoryMap/types.ts";
 import { REPORT_VIEW_META_KEY } from "../report/types.ts";
 import { KIT_BUTTON_TONES, KIT_CARD_FAMILIES, KIT_ATTENDEE_ANSWERS, KIT_CARD_STATES, KIT_CHART_SHAPES, KIT_PLAYER_LOOKS, KIT_CARDS_INPUT_SCHEMA, KIT_CARDS_LIMITS, KIT_CARDS_OUTPUT_SCHEMA, KIT_CARDS_TOOL, KIT_CARDS_VIEW, KIT_DOCUMENT_LOOKS, KIT_EVENT_STATUSES, KIT_GLYPHS, KIT_ITEM_FACES, KIT_PART_KINDS } from "./types.ts";
@@ -32,6 +38,7 @@ export function kitCardsTool(): KitCardsToolDefinition {
       "Use it for anything the owner has to read and answer: a drafted message to approve (family draft, with a draft part and Send and Discard buttons), a question with answers (family ask), something you propose (family action), a job that is running (family task, with progress), or a note or a link.",
       "To show one thing from an app the way that kind of thing looks, give the card an item instead of head and parts: a conversation with one person (their picture, the app's badge and the last two turns as overlapping sheets), a group thread, an email, an event, a task, a document, a page, a picture or a notice. A list of people is a rows part with person leads; a table is a sheet part. Give an item opened: true for its opened card (every turn, facts in wells, who is invited and how each answered).",
       "Each part is a block that fits many kinds of data: facts (wells with a big value and the old one struck through), chart (a figure over a line, dates under it), table, days (when things happen across a week, as one span), steps (how far along anything with stages is, over a picture when given), player, poster, files, quote and people (a strip of faces). Bold the words that matter in text and keep the rest quiet; [[gmail]] puts an app's logo inline. A card with parts and no head is a one-line card.",
+      'To show something log holds, pass from instead of cards and log builds the cards from log.db and the Relate graph: {"kind":"waiting","name":"Sam"} for a chat waiting on a reply, {"kind":"person","name":"Sam"} for who someone is, {"kind":"promise","name":"Sam"} for what was promised. from and cards can be given together.',
       "A person lead takes a name and platform; log adds their picture and the platform's badge. A button's ask is what pressing it says to you, as the owner's next message; a draft the owner edited comes with it. Nothing is sent to anyone from a card.",
       `It is drawn by the card kit on this computer (${MEMORY_MAP_KIT_ENV} names its folder); without it, and on hosts that can't draw, the cards come back as text.`,
       'Example: {"cards":[{"family":"draft","head":{"title":"Reply to Sam","subtitle":["Discord"],"lead":{"kind":"person","name":"Sam","platform":"discord"}},"parts":[{"kind":"draft","to":"Sam","text":"sounds good, thursday works"}],"buttons":[{"label":"Send","tone":"primary","ask":"Send the reply to Sam on Discord"},{"label":"Discard","ask":"Drop the reply to Sam"}]}]}',
@@ -456,6 +463,7 @@ export interface KitCardsDeps {
   serve: MemoryMapDeps["serve"];
   thread: MemoryMapDeps["thread"];
   avatar: MemoryMapDeps["avatar"];
+  recipes: KitRecipeDeps;
 }
 
 const iconFor = (mark: KitMark): KitMark => {
@@ -581,14 +589,42 @@ export function kitCardsUrl(origin: string, rev: string): string {
   return `${origin}/?log=${KIT_CARDS_VIEW}&rev=${encodeURIComponent(rev)}`;
 }
 
-export const KIT_CARDS_DEPS: KitCardsDeps = { kit: MEMORY_MAP_DEPS.kit, serve: MEMORY_MAP_DEPS.serve, thread: MEMORY_MAP_DEPS.thread, avatar: MEMORY_MAP_DEPS.avatar };
+export const KIT_CARDS_DEPS: KitCardsDeps = {
+  kit: MEMORY_MAP_DEPS.kit,
+  serve: MEMORY_MAP_DEPS.serve,
+  thread: MEMORY_MAP_DEPS.thread,
+  avatar: MEMORY_MAP_DEPS.avatar,
+  recipes: { thread: MEMORY_MAP_DEPS.thread, chat: (ask) => chatThreadOf(db(), ask), promises: (most) => promiseItems(db(), most), relate: (prompt) => relateContexts(prompt), room: (account, room) => roomNameOf(account, room), now: () => Date.now() },
+};
 
-export function runKitCards(input: unknown, ui: boolean, deps: KitCardsDeps = KIT_CARDS_DEPS): CallToolResult {
-  const read = cardsOf(input);
+export function cardLabel(card: KitCard): string {
+  const first = card.parts[0];
+  const words = card.head.title || (card.item ? itemTitle(card.item) : first ? partText(first).split("\n")[0] ?? "" : "");
+  return words.replace(/\*\*/g, "").replace(/\s+/g, " ").trim().slice(0, KIT_CARDS_LIMITS.title) || card.id;
+}
+
+function roomNameOf(account: string, room: string): { name: string | null; platform: string } | null {
+  const stored = db().prepare("SELECT platform, name FROM chats WHERE account = ? AND conversationId = ? LIMIT 1").get(account, room) as { platform: string; name: string | null } | null;
+  if (!stored) {
+    const onAccount = db().prepare("SELECT platform FROM chats WHERE account = ? LIMIT 1").get(account) as { platform: string } | null;
+    return onAccount ? { name: null, platform: onAccount.platform } : null;
+  }
+  return { name: placeNameOf(db(), stored.platform, account, room) ?? (stored.name && stored.name !== room ? stored.name : null), platform: stored.platform };
+}
+
+export function runKitCards(input: unknown, ui: boolean, deps: KitCardsDeps = KIT_CARDS_DEPS): CallToolResult | Promise<CallToolResult> {
+  const given = loose(input);
+  if (!given || !Array.isArray(given.from) || !given.from.length) return drawCards(input, ui, deps, []);
+  return recipeCards(given.from, deps.recipes).then((built) => drawCards({ ...given, cards: [...(Array.isArray(given.cards) ? given.cards : []), ...built.cards] }, ui, deps, built.dropped));
+}
+
+function drawCards(input: unknown, ui: boolean, deps: KitCardsDeps, before: KitCardsDropped[]): CallToolResult {
+  const cardsRead = cardsOf(input);
+  const read = { ...cardsRead, dropped: [...before, ...cardsRead.dropped] };
   const issues = read.dropped.map((each) => `${each.path}: ${each.why}`);
   if (!read.cards.length) {
-    const error = Array.isArray((loose(input) ?? {}).cards) && issues.length ? "cardsInvalid" : "cardsEmpty";
-    return { content: [{ type: "text", text: `No card could be drawn (${error}). ${issues.join("; ") || "Pass cards: each needs head.title, an item or parts."}` }], structuredContent: { drawn: false, error, issues }, isError: true };
+    const error = (Array.isArray((loose(input) ?? {}).cards) || before.length) && issues.length ? "cardsInvalid" : "cardsEmpty";
+    return { content: [{ type: "text", text: `No card could be drawn (${error}). ${issues.join("; ") || "Pass cards (each needs head.title, an item or parts) or from."}` }], structuredContent: { drawn: false, error, issues }, isError: true };
   }
   const text = cardsText(read.title, read.cards);
   const summary = { ...(read.title ? { title: read.title } : {}), cards: read.cards, dropped: read.dropped };
@@ -600,5 +636,6 @@ export function runKitCards(input: unknown, ui: boolean, deps: KitCardsDeps = KI
   const origin = deps.serve(dist, { cards: keptCards, avatar: deps.avatar });
   const view = { url: kitCardsUrl(origin, rev), rev: `cards:${rev}`, ask: {}, still: true };
   const said = `${read.cards.length === 1 ? "The card is" : `${read.cards.length} cards are`} shown to the person. What they press or type there comes to you as their next message; nothing was sent to anyone. Don't repeat the cards as text.`;
-  return { content: [{ type: "text", text: `${text}\n\n${said}` }], structuredContent: { ...summary, drawn: true }, _meta: { [REPORT_VIEW_META_KEY]: view } };
+  const shown = read.cards.map((card) => ({ id: card.id, title: cardLabel(card) }));
+  return { content: [{ type: "text", text: `${shown.map((card) => `- ${card.title}`).join("\n")}\n\n${said}` }], structuredContent: { ...(read.title ? { title: read.title } : {}), cards: shown, dropped: read.dropped, drawn: true }, _meta: { [REPORT_VIEW_META_KEY]: view } };
 }
