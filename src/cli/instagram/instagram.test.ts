@@ -7,7 +7,7 @@ import { marketplaceFixture } from "../../accounts/store/index.ts";
 import type { PlatformEngineRun } from "../../platformKit/session/index.ts";
 import { INSTAGRAM_PLATFORM } from "../../instagram/account/session/index.ts";
 import { runCli } from "../runner/index.ts";
-import { inboxContext, takePending } from "../../inbox/watch/index.ts";
+import { inboxContext, replySteps, takePending } from "../../inbox/watch/index.ts";
 import { instagramDmsDeps } from "./index.ts";
 import type { Conversation } from "../../search/conversations/index.ts";
 import { SPAWNS_PROCESS_MS } from "../../../scripts/tests/timeouts.ts";
@@ -170,8 +170,9 @@ describe("log instagram watch", () => {
   test("the inbox hook tells the agent to answer on Instagram through the MCP, never the browser", () => {
     const text = inboxContext([{ platform: "instagram", account: "instagramOne", conversationId: "111", with: "someone", text: "yo", at: "2026-11-04T00:00:00Z", box: "dm", seenAt: "2026-11-04T00:00:01Z" }])!;
     expect(text).toContain("NEW INSTAGRAM MESSAGE");
-    expect(text).toContain("never through the browser");
-    expect(text).toContain("`instagramSendLive` { account: \"instagramOne\"");
+    expect(text).not.toContain("instagramSendLive");
+    expect(replySteps("instagram", "instagramOne")).toContain("never through the browser");
+    expect(replySteps("instagram", "instagramOne")).toContain("`instagramSendLive` { account: \"instagramOne\"");
   });
 
   test("the engine refuses a send with nothing in it, before it calls Instagram", () => {

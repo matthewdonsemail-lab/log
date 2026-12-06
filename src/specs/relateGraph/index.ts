@@ -79,6 +79,10 @@ const anchors: RequirementAnchors = {
   'REQ-RELATE-07': [
     { kind: 'symbol', file: owner, name: 'ensureGraphOwner' },
     { kind: 'symbol', file: owner, name: 'startGraphOwner' },
+    { kind: 'symbol', file: owner, name: 'isInstalledCheckout' },
+    { kind: 'symbol', file: 'src/mcp/apps/memoryMap/client.ts', name: 'sharedMemoryMap' },
+    { kind: 'symbol', file: 'src/mcp/apps/memoryMap/client.ts', name: 'sharedFindItems' },
+    { kind: 'uses', file: 'scripts/relate/owner.ts', name: 'codeStamp' },
     { kind: 'uses', file: answers, name: 'ensureGraphOwner' },
     { kind: 'uses', file: mcpServer, name: 'ensureGraphOwner' },
     { kind: 'value', file: ownerTypes, name: 'OWNER_START_BACKOFF_MS', equals: 20000 },

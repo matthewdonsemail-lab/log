@@ -1,5 +1,5 @@
 import type { Database as SqlDatabase } from 'bun:sqlite'
-import { closeSync, mkdirSync, openSync } from 'node:fs'
+import { closeSync, existsSync, mkdirSync, openSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { randomBytes } from 'node:crypto'
 import { spawn } from 'node:child_process'
@@ -15,7 +15,7 @@ import { mapFrom } from '../map/mapFrom.ts'
 import type { MapAsk } from '../map/types.ts'
 import type { BuiltFile, GraphPointer, GraphStore, StoreOffset } from '../graph/types'
 import { beatGraphOwner, claimGraphOwner, GraphOwnerFenced, ownerAlive, ownerRequest, ownerRowOf, releaseGraphOwner } from './helpers/index'
-import { OWNER_BATCH_EVENTS, OWNER_BATCH_MS, OWNER_FAILURES_BEFORE_REBUILD, OWNER_HEARTBEAT_MS, OWNER_START_BACKOFF_MS, OWNER_STOP_WAIT_MS } from './types'
+import { OWNER_BATCH_EVENTS, OWNER_BATCH_MS, OWNER_STAMP_MS, OWNER_FAILURES_BEFORE_REBUILD, OWNER_HEARTBEAT_MS, OWNER_START_BACKOFF_MS, OWNER_STOP_WAIT_MS } from './types'
 import type { EnsureOutcome, OwnerOptions, OwnerOutcome, OwnerReply, OwnerRow, OwnerStatus } from './types'
 
 interface Deferred {
@@ -72,6 +72,13 @@ export async function runGraphOwner(options: OwnerOptions): Promise<OwnerOutcome
     beatGraphOwner(handle, generation, { status, port, token }, now, pid)
   }
   const stopped = () => stopping || Boolean(options.stopped?.())
+  const startedStamp = options.codeStamp?.() ?? 0
+  let stampCheckedAt = Date.now()
+  const codeMoved = (): boolean => {
+    if (!options.codeStamp || Date.now() - stampCheckedAt < (options.stampMs ?? OWNER_STAMP_MS)) return false
+    stampCheckedAt = Date.now()
+    return options.codeStamp() !== startedStamp
+  }
 
   async function open(file: string, pointer: GraphPointer): Promise<Held> {
     const store = await openStoreRetry(file)
@@ -163,7 +170,7 @@ export async function runGraphOwner(options: OwnerOptions): Promise<OwnerOutcome
   const statusNow = (): OwnerStatus => {
     const head = eventsThrough(handle)
     const through = held?.offset.throughSeq ?? 0
-    return { pid, generation, file: held?.store.file ?? '', throughSeq: through, head, behind: Math.max(0, head - through), batches, appliedEvents, lastBatch, startedAt, rebuilding: Boolean(rebuild), reads, failures, pass: passTick() }
+    return { pid, codeStamp: startedStamp, generation, file: held?.store.file ?? '', throughSeq: through, head, behind: Math.max(0, head - through), batches, appliedEvents, lastBatch, startedAt, rebuilding: Boolean(rebuild), reads, failures, pass: passTick() }
   }
 
   const routes: Record<string, (body: Record<string, unknown>) => Promise<OwnerReply<unknown>>> = {
@@ -184,6 +191,7 @@ export async function runGraphOwner(options: OwnerOptions): Promise<OwnerOutcome
       stopReason = 'asked to stop'
       return ok({ stopping: true })
     },
+    ...Object.fromEntries(Object.entries(options.routes ?? {}).map(([name, route]) => [name, (body: Record<string, unknown>) => route(body).then(ok, failed)])),
   }
 
   const server = options.serve === false ? null : Bun.serve({
@@ -213,6 +221,12 @@ export async function runGraphOwner(options: OwnerOptions): Promise<OwnerOutcome
     log(`graph owner: pid ${pid}, generation ${generation}, ${held ? `through event ${held.offset.throughSeq} of ${eventsThrough(handle)}` : 'building the first graph'}, serving 127.0.0.1:${port}`)
     while (!stopped()) {
       beat()
+      if (codeMoved()) {
+        stopping = true
+        stopReason = 'new code'
+        log('graph owner: the code changed, so this one hands over to a fresh process')
+        break
+      }
       if (built) {
         const file = built
         built = null
@@ -284,8 +298,14 @@ export function startGraphOwner(repo: string, dbPath: string = defaultDbPath()):
   }
 }
 
+export function isInstalledCheckout(repo: string): boolean {
+  const git = join(repo, '.git')
+  return !existsSync(git) || statSync(git).isDirectory()
+}
+
 export function ensureGraphOwner(repo: string, dbPath: string = defaultDbPath(), start: (repo: string, dbPath: string) => number | null = startGraphOwner, env: Record<string, string | undefined> = process.env, now: number = Date.now()): EnsureOutcome {
   if (env.LOG_GRAPH_OWNER === 'off') return 'off'
+  if (!isInstalledCheckout(repo)) return 'notInstalled'
   const handle = openDatabase(dbPath)
   if (graphOwnerAlive(dbPath, handle, now)) return 'alive'
   const key = workspaceOf(dbPath)

@@ -3,7 +3,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { replyMode } from './client'
-import { inboxContext } from './index'
+import { inboxContext, replySteps } from './index'
 
 const file = (body: unknown) => {
   const dir = mkdtempSync(join(tmpdir(), 'replies-'))
@@ -36,11 +36,12 @@ describe('replies: ask unless the owner set auto', () => {
     const before = process.env.LOG_REPLIES
     try {
       process.env.LOG_REPLIES = 'ask'
-      const ask = inboxContext([msg]) ?? ''
+      const ask = replySteps('discord', 'a')
       expect(ask).toContain('Do NOT send it')
       expect(ask).not.toContain('full authority')
+      expect(inboxContext([msg]) ?? '').not.toContain('Do NOT send it')
       process.env.LOG_REPLIES = 'auto'
-      expect(inboxContext([msg]) ?? '').toContain('full authority to reply')
+      expect(replySteps('discord', 'a')).toContain('full authority to reply')
     } finally {
       if (before === undefined) delete process.env.LOG_REPLIES
       else process.env.LOG_REPLIES = before

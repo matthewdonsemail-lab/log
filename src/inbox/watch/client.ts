@@ -459,29 +459,35 @@ export function cardsCall(messages: readonly InboxMessage[]): string {
   return `\`showCards\` ${JSON.stringify({ from })}`
 }
 
-function compactContext(head: string, messages: readonly InboxMessage[], where: (m: InboxMessage) => string, reply: string): string {
+function compactContext(head: string, messages: readonly InboxMessage[], where: (m: InboxMessage) => string): string {
   return [
     `>>> ${head}${messages.length === 1 ? '' : 'S'} (${messages.length}). Show them to the owner as cards, not retold as text: ${cardsCall(messages)}`,
     ...waitingChats(messages).map(({ last, count }) => `  ${where(last)} at ${localTime(last.at)} (chat ${last.conversationId}), ${count} ${count === 1 ? 'message' : 'messages'}`),
-    `  To reply when the owner asks: ${reply}`,
   ].join('\n')
 }
 
 const GATE = 'draft from `voice` { to, with, context } (no text) in his words and length, using only facts the owner has said, and gate the draft with `voice` { to, with, context, text } until it passes'
 
+export function replySteps(platform: string, account: string): string {
+  if (platform === 'discord') return `read the chat first (\`discordRead\` { account: "${account}", channel: "<channel>", limit: 20 }), ${GATE}. ${sendRule('discord')} (\`discordSendLive\` { account: "${account}", channel: "<channel>", text: "<draft>", approvedBy: "the owner", confirmLive: true }).`
+  if (platform === 'slack') return `read the chat first (\`slackRead\` { account: "${account}", workspace: "<workspace>", chat: "<chat>", limit: 20 }), ${GATE}. ${sendRule('slack')} (\`slackSendLive\` { account: "${account}", workspace: "<workspace>", chat: "<chat>", text: "<draft>", approvedBy: "the owner", confirmLive: true }).`
+  if (platform === 'instagram') return `read the thread first, never through the browser (\`instagramDms\` { account: "${account}", with: "<handle or thread>", limit: 20 }), ${GATE}. ${sendRule('instagram')} (\`instagramSendLive\` { account: "${account}", with: "<handle or thread>", text: "<draft>", approvedBy: "the owner", confirmLive: true }).`
+  return `read their whole context first, old DMs and X Chat merged with what they did on the account's posts (\`twitterDms\` { account: "${account}", with: "<handle>" }, rule 109), ${GATE}. ${sendRule('twitter')} One reply goes out with \`twitterDmLive\` { account: "${account}", userId: "<id>", text: "<draft>", approvedBy: "the owner", confirmLive: true }; more than one goes through the account's one running queue (\`twitterQueueAdd\`, rule 107).`
+}
+
 function discordContext(messages: readonly InboxMessage[]): string {
   const { account } = messages[0]
-  return compactContext('NEW DISCORD MESSAGE', messages, (m) => `${m.with}${placeLabel(m)} on discord ${m.account} (${m.box === 'dm' ? 'DM or group' : m.box === 'mention' ? 'mentioned you in a server channel' : m.box === 'talk' ? 'in a server channel conversation with you' : 'replied to you in a server channel'})`, `read the chat first (\`discordRead\` { account: "${account}", channel: "<channel>", limit: 20 }), ${GATE}. ${sendRule('discord')} (\`discordSendLive\` { account: "${account}", channel: "<channel>", text: "<draft>", approvedBy: "the owner", confirmLive: true }).`)
+  return compactContext('NEW DISCORD MESSAGE', messages, (m) => `${m.with}${placeLabel(m)} on discord ${m.account} (${m.box === 'dm' ? 'DM or group' : m.box === 'mention' ? 'mentioned you in a server channel' : m.box === 'talk' ? 'in a server channel conversation with you' : 'replied to you in a server channel'})`)
 }
 
 function slackContext(messages: readonly InboxMessage[]): string {
   const { account } = messages[0]
-  return compactContext('NEW SLACK MESSAGE', messages, (m) => `${m.with} on slack ${m.account}${m.workspace ? ` in ${m.workspace}` : ''} (${m.box === 'dm' ? 'DM' : m.box === 'group' ? 'group DM' : 'mentioned you in a channel'})`, `read the chat first (\`slackRead\` { account: "${account}", workspace: "<workspace>", chat: "<chat>", limit: 20 }), ${GATE}. ${sendRule('slack')} (\`slackSendLive\` { account: "${account}", workspace: "<workspace>", chat: "<chat>", text: "<draft>", approvedBy: "the owner", confirmLive: true }).`)
+  return compactContext('NEW SLACK MESSAGE', messages, (m) => `${m.with} on slack ${m.account}${m.workspace ? ` in ${m.workspace}` : ''} (${m.box === 'dm' ? 'DM' : m.box === 'group' ? 'group DM' : 'mentioned you in a channel'})`)
 }
 
 function instagramContext(messages: readonly InboxMessage[]): string {
   const { account } = messages[0]
-  return compactContext('NEW INSTAGRAM MESSAGE', messages, (m) => `@${m.with} on instagram ${m.account}`, `read the thread first, never through the browser (\`instagramDms\` { account: "${account}", with: "<handle or thread>", limit: 20 }), ${GATE}. ${sendRule('instagram')} (\`instagramSendLive\` { account: "${account}", with: "<handle or thread>", text: "<draft>", approvedBy: "the owner", confirmLive: true }).`)
+  return compactContext('NEW INSTAGRAM MESSAGE', messages, (m) => `@${m.with} on instagram ${m.account}`)
 }
 
 export function inboxContext(messages: readonly InboxMessage[]): string | null {
@@ -496,7 +502,7 @@ export function inboxContext(messages: readonly InboxMessage[]): string | null {
 
 function twitterContext(messages: readonly InboxMessage[]): string {
   const { account } = messages[0]
-  return compactContext('NEW MESSAGE', messages, (m) => `@${m.with} on ${m.platform} ${m.account}${m.box === 'xchat' ? ' (X Chat)' : ''}`, `read their whole context first, old DMs and X Chat merged with what they did on the account's posts (\`twitterDms\` { account: "${account}", with: "<handle>" }, rule 109), ${GATE}. ${sendRule('twitter')} One reply goes out with \`twitterDmLive\` { account: "${account}", userId: "<id>", text: "<draft>", approvedBy: "the owner", confirmLive: true }; more than one goes through the account's one running queue (\`twitterQueueAdd\`, rule 107).`)
+  return compactContext('NEW MESSAGE', messages, (m) => `@${m.with} on ${m.platform} ${m.account}${m.box === 'xchat' ? ' (X Chat)' : ''}`)
 }
 
 export function twitterAccounts(root: string = twitterStateRoot()): string[] {

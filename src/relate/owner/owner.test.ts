@@ -1,8 +1,8 @@
 import { afterAll, describe, expect, test } from 'bun:test'
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { relateAnswer } from '../../agentHooks/answers/index'
 import { insertEventRow } from '../../storage/platform/index'
 import { openDatabase } from '../../storage/schema/index'
@@ -10,9 +10,10 @@ import { DEMO_NOW, DEMO_OWNER, seedDemoWorld } from '../graph/fixtures/demoWorld
 import * as graphModule from '../graph/index'
 import { applyBatch, buildGraph, countsOf, eventsThrough, expectedCounts, fenceStore, openStoreRetry, pointerOf, projectionOf, queryGraph, readFromFile, readOffset, relateContext } from '../graph/index'
 import { askOf } from '../graph/helpers/store'
+import { ownerRequest } from './helpers/link'
 import { relateMachine } from '../machine/index'
 import { recordFact } from '../../people/facts/index'
-import { claimGraphOwner, ensureGraphOwner, GraphOwnerFenced, graphOwnerStatus, ownerRowOf, releaseGraphOwner, runGraphOwner } from './index'
+import { claimGraphOwner, ensureGraphOwner, GraphOwnerFenced, isInstalledCheckout, graphOwnerStatus, ownerRowOf, releaseGraphOwner, runGraphOwner } from './index'
 
 const roots: string[] = []
 const repo = join(import.meta.dir, '..', '..', '..')
@@ -222,6 +223,43 @@ describe('the graph owner: one consumer of log.db events per log.db', () => {
     expect((await relateContext('@ada_codes', dbPath, DEMO_NOW)).served).toBe('file')
   }, 60_000)
 
+  test('when the code changes the owner hands over: it stops with new code and lets go of its claim', async () => {
+    const dbPath = world()
+    let stamp = 1
+    let checks = 0
+    const done = await runGraphOwner({ dbPath, serve: false, batchMs: 5, stampMs: 0, codeStamp: () => (++checks > 3 ? (stamp = 2) : stamp) })
+    expect(done).toEqual({ ok: true, batches: expect.any(Number), reason: 'new code' })
+    expect(ownerRowOf(openDatabase(dbPath))?.status).toBe('stopped')
+  })
+
+  test('extra routes are served beside the graph ones', async () => {
+    const dbPath = world()
+    let asked: unknown = null
+    let stop = false
+    const run = runGraphOwner({ dbPath, batchMs: 5, routes: { memoryFind: async (body) => ((asked = body), ['found']) }, stopped: () => stop })
+    const handle = openDatabase(dbPath)
+    let reply = null
+    for (let i = 0; i < 200 && !reply?.ok; i++) {
+      await new Promise((done) => setTimeout(done, 20))
+      reply = await ownerRequest<string[]>(handle, 'memoryFind', { words: 'mommi' })
+    }
+    stop = true
+    await run
+    expect(reply).toEqual({ ok: true, value: ['found'] })
+    expect(asked).toEqual({ words: 'mommi' })
+  })
+
+  test('only the installed checkout starts the owner: a worktree is refused', () => {
+    const dbPath = world()
+    const worktree = join(dirname(dbPath), 'worktree')
+    mkdirSync(worktree, { recursive: true })
+    writeFileSync(join(worktree, '.git'), 'gitdir: elsewhere')
+    let calls = 0
+    expect(ensureGraphOwner(worktree, dbPath, () => (calls++, process.pid), {})).toBe('notInstalled')
+    expect(calls).toBe(0)
+    expect(isInstalledCheckout(dirname(dbPath))).toBe(true)
+  })
+
   test('the hook only checks that the owner is alive: it never spawns an apply, and starts a missing owner once', async () => {
     expect(Object.keys(graphModule)).not.toContain('refreshGraph')
     const dbPath = world()
@@ -231,10 +269,10 @@ describe('the graph owner: one consumer of log.db events per log.db', () => {
       started.push(path)
       return process.pid
     }
-    expect(ensureGraphOwner(repo, dbPath, start, {})).toBe('started')
-    expect(ensureGraphOwner(repo, dbPath, start, {})).toBe('starting')
+    expect(ensureGraphOwner(dirname(dbPath), dbPath, start, {})).toBe('started')
+    expect(ensureGraphOwner(dirname(dbPath), dbPath, start, {})).toBe('starting')
     expect(started).toEqual([dbPath])
-    expect(ensureGraphOwner(repo, dbPath, start, { LOG_GRAPH_OWNER: 'off' })).toBe('off')
+    expect(ensureGraphOwner(dirname(dbPath), dbPath, start, { LOG_GRAPH_OWNER: 'off' })).toBe('off')
     const fresh = new Date().toISOString()
     handle.prepare("INSERT OR REPLACE INTO owners (platform, account, pid, hostname, startedAt, heartbeat, status, generation) VALUES ('relate', 'graph', ?, 'h', ?, ?, 'streaming', 7)").run(process.ppid, fresh, fresh)
     const held = process.env.LOG_GRAPH_OWNER
@@ -245,17 +283,17 @@ describe('the graph owner: one consumer of log.db events per log.db', () => {
       process.env.LOG_GRAPH_OWNER = held
     }
     expect(started).toEqual([dbPath])
-    expect(ensureGraphOwner(repo, dbPath, start, {})).toBe('alive')
+    expect(ensureGraphOwner(dirname(dbPath), dbPath, start, {})).toBe('alive')
   })
 
   test('a launch that gives no live process lets go of the start claim, so the next call tries again', () => {
     const dbPath = world()
     let calls = 0
-    expect(ensureGraphOwner(repo, dbPath, () => (calls++, null), {})).toBe('failed')
-    expect(ensureGraphOwner(repo, dbPath, () => (calls++, 999_999_999), {})).toBe('failed')
-    expect(() => ensureGraphOwner(repo, dbPath, () => { calls++; throw new Error('spawn failed') }, {})).toThrow('spawn failed')
-    expect(ensureGraphOwner(repo, dbPath, () => (calls++, process.pid), {})).toBe('started')
-    expect(ensureGraphOwner(repo, dbPath, () => (calls++, process.pid), {})).toBe('starting')
+    expect(ensureGraphOwner(dirname(dbPath), dbPath, () => (calls++, null), {})).toBe('failed')
+    expect(ensureGraphOwner(dirname(dbPath), dbPath, () => (calls++, 999_999_999), {})).toBe('failed')
+    expect(() => ensureGraphOwner(dirname(dbPath), dbPath, () => { calls++; throw new Error('spawn failed') }, {})).toThrow('spawn failed')
+    expect(ensureGraphOwner(dirname(dbPath), dbPath, () => (calls++, process.pid), {})).toBe('started')
+    expect(ensureGraphOwner(dirname(dbPath), dbPath, () => (calls++, process.pid), {})).toBe('starting')
     expect(calls).toBe(4)
   })
 

@@ -2,9 +2,10 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { fileURLToPath } from "node:url";
 import { db } from "../../../inbox/store/index.ts";
 import { kitMapOf, kitThreadOf } from "../../../memory/map/helpers/kitShape.ts";
-import { memoryMapOf, memoryMapText, personThreadOf, regionsOf } from "../../../memory/map/index.ts";
+import { findItems, memoryMapOf, memoryMapText, personThreadOf, regionsOf } from "../../../memory/map/index.ts";
+import { ownerRequest } from "../../../relate/owner/helpers/link.ts";
 import { MEMORY_MAP_GROUPINGS, MEMORY_MAP_LIMITS } from "../../../memory/map/types.ts";
-import type { MemoryMap, MemoryMapGrouping, PersonThread, PersonThreadAsk } from "../../../memory/map/types.ts";
+import type { MemoryMap, MemoryMapGrouping, MemoryMapItem, PersonThread, PersonThreadAsk } from "../../../memory/map/types.ts";
 import { rulesLine } from "../../server/helpers/agentRules.ts";
 import { guideLine } from "../../server/helpers/guides.ts";
 import { MCP_APP_MIME_TYPE } from "../browserView/types.ts";
@@ -46,13 +47,24 @@ export interface MemoryMapView {
 
 export interface MemoryMapDeps {
   read: (ask: { query: string | null; limit: number | null }) => MemoryMap;
+  shared: (ask: { query: string | null; limit: number | null }) => Promise<MemoryMap>;
   thread: (ask: PersonThreadAsk) => PersonThread | null;
   kit: () => string | null;
   serve: (dist: string, feed: Partial<KitFeed>) => string;
   avatar: (hash: string) => Uint8Array | null;
 }
 
-export const MEMORY_MAP_DEPS: MemoryMapDeps = { read: (ask) => memoryMapOf(db(), ask), thread: (ask) => personThreadOf(db(), ask), kit: () => kitDist() ?? (kitWidgetFiles() ? VENDORED_KIT : null), serve: (dist, feed) => (dist === VENDORED_KIT ? kitOrigin() : serveKit(dist, feed)), avatar: (hash) => readBlobBytes(db(), hash) };
+export async function sharedMemoryMap(ask: { query: string | null; limit: number | null }): Promise<MemoryMap> {
+  const reply = await ownerRequest<MemoryMap>(db(), "memoryMap", ask);
+  return reply?.ok ? reply.value : memoryMapOf(db(), ask);
+}
+
+export async function sharedFindItems(words: string, most: number): Promise<MemoryMapItem[]> {
+  const reply = await ownerRequest<MemoryMapItem[]>(db(), "memoryFind", { words, most });
+  return reply?.ok ? reply.value : findItems(db(), words, most);
+}
+
+export const MEMORY_MAP_DEPS: MemoryMapDeps = { read: (ask) => memoryMapOf(db(), ask), shared: sharedMemoryMap, thread: (ask) => personThreadOf(db(), ask), kit: () => kitDist() ?? (kitWidgetFiles() ? VENDORED_KIT : null), serve: (dist, feed) => (dist === VENDORED_KIT ? kitOrigin() : serveKit(dist, feed)), avatar: (hash) => readBlobBytes(db(), hash) };
 
 export const memoryMapCsp = (): AppCsp => ({ connectDomains: [kitOrigin()], resourceDomains: [kitOrigin()], frameDomains: [kitOrigin()] });
 
@@ -62,9 +74,6 @@ export function warmMemoryMap(deps: MemoryMapDeps = MEMORY_MAP_DEPS): void {
   if (warmed || !deps.kit()) return;
   warmed = true;
   setTimeout(() => {
-    try {
-      deps.read({ query: null, limit: MEMORY_MAP_LIMITS.maxItems });
-    } catch {}
     void loadMemoryMapServer().then((server) => server.memoryMapHtml()).catch(() => {});
   }, MEMORY_MAP_WARM_MS);
 }
@@ -156,8 +165,7 @@ export async function runMemoryMap(input: unknown, ui: boolean, deps: MemoryMapD
   const limit = typeof given.limit === "number" && Number.isFinite(given.limit) ? given.limit : null;
   const find = line(given.find, MEMORY_MAP_LIMITS.query);
   const query = find ? null : line(given.query, MEMORY_MAP_LIMITS.query);
-  const map = deps.read({ query, limit: find && !limit ? MEMORY_MAP_LIMITS.maxItems : limit });
-  const found = find ? deps.read({ query: find, limit }) : null;
+  const [map, found] = await Promise.all([deps.shared({ query, limit: find && !limit ? MEMORY_MAP_LIMITS.maxItems : limit }), find ? deps.shared({ query: find, limit }) : Promise.resolve(null)]);
   const summary = { ...memoryMapSummary(map, grouping), ...(find && found ? { find, found: memoryMapSummary(found, grouping) } : {}) };
   const dist = ui ? deps.kit() : null;
   if (!dist) return { content: [{ type: "text", text: memoryMapText(found ?? map, grouping) }], structuredContent: { ...summary, drawn: false } };

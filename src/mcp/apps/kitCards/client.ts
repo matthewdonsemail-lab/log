@@ -4,12 +4,12 @@ import { storedCards } from "../memoryMap/helpers/kitServer.ts";
 import { pruneState, putState } from "../../../storage/state/index.ts";
 import { rulesLine } from "../../server/helpers/agentRules.ts";
 import { guideLine } from "../../server/helpers/guides.ts";
-import { MEMORY_MAP_DEPS } from "../memoryMap/client.ts";
+import { sharedFindItems, MEMORY_MAP_DEPS } from "../memoryMap/client.ts";
 import type { MemoryMapDeps } from "../memoryMap/client.ts";
 import { KIT_LOOKS } from "../memoryMap/helpers/index.ts";
 import { relateContexts } from "../../../relate/graph/index.ts";
 import { db } from "../../../inbox/store/index.ts";
-import { chatThreadOf, findItems, promiseItems } from "../../../memory/map/index.ts";
+import { chatThreadOf, promiseItems } from "../../../memory/map/index.ts";
 import { placeNameOf } from "../../../storage/platform/helpers/places.ts";
 import { recipeCards } from "./recipes/index.ts";
 import type { KitRecipeDeps } from "./recipes/index.ts";
@@ -609,7 +609,7 @@ export const KIT_CARDS_DEPS: KitCardsDeps = {
   serve: MEMORY_MAP_DEPS.serve,
   thread: MEMORY_MAP_DEPS.thread,
   avatar: MEMORY_MAP_DEPS.avatar,
-  recipes: { thread: MEMORY_MAP_DEPS.thread, chat: (ask) => chatThreadOf(db(), ask), promises: (most) => promiseItems(db(), most), find: (words, most) => findItems(db(), words, most), relate: (prompt) => relateContexts(prompt), room: (account, room) => roomNameOf(account, room), now: () => Date.now() },
+  recipes: { thread: MEMORY_MAP_DEPS.thread, chat: (ask) => chatThreadOf(db(), ask), promises: (most) => promiseItems(db(), most), find: (words, most) => sharedFindItems(words, most), relate: (prompt) => relateContexts(prompt), room: (account, room) => roomNameOf(account, room), now: () => Date.now() },
 };
 
 export function cardLabel(card: KitCard): string {

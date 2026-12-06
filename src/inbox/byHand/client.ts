@@ -63,6 +63,10 @@ export function handLines(sends: readonly HandSend[], open: readonly OwnSeen[] =
 
 export function readByHand(reader: string, deps: ByHandDeps = byHandDeps): ByHandRead {
   const handle = deps.handle()
+  return handle.transaction(() => readByHandNow(reader, deps, handle)).immediate()
+}
+
+function readByHandNow(reader: string, deps: ByHandDeps, handle: Database): ByHandRead {
   const settledBefore = new Date(deps.now() - HAND_SETTLE_MS).toISOString()
   const open = readOwn(reader, handle, deps.now(), settledBefore)
   const held = getState<number>('byHandSeen', reader, {}, handle)
