@@ -54,7 +54,7 @@ export interface MemoryMapDeps {
 
 export const MEMORY_MAP_DEPS: MemoryMapDeps = { read: (ask) => memoryMapOf(db(), ask), thread: (ask) => personThreadOf(db(), ask), kit: () => kitDist(), serve: (dist, feed) => serveKit(dist, feed), avatar: (hash) => readBlobBytes(db(), hash) };
 
-export const memoryMapCsp = (): AppCsp => ({ connectDomains: [], resourceDomains: [], frameDomains: [kitOrigin()] });
+export const memoryMapCsp = (): AppCsp => ({ connectDomains: [kitOrigin()], resourceDomains: [kitOrigin()], frameDomains: [kitOrigin()] });
 
 export function memoryMapTool(): MemoryMapToolDefinition {
   return {

@@ -56,9 +56,38 @@ function show(view: MapView | null): void {
   frame.title = view.still ? "Cards" : "Memory map";
   frame.src = framed(view);
   root.replaceChildren(status, frame);
+  void probe(view);
   setTimeout(() => {
     if (!ready && status.isConnected) status.textContent = `This app didn't open log's page at ${new URL(view.url).origin}, so nothing can show here. log is running and holds the ${view.still ? "cards" : "map"}; the host is blocking the page.`;
   }, MEMORY_MAP_READY_MS);
+}
+
+async function probe(view: MapView): Promise<void> {
+  const origin = new URL(view.url).origin;
+  const line = document.createElement("p");
+  line.className = "logStatus";
+  const said: string[] = ["widget v2 loaded"];
+  const put = () => { line.textContent = said.join(" · "); };
+  root.prepend(line);
+  put();
+  try {
+    const answer = await fetch(`${origin}/index.html`, { cache: "no-store" });
+    said.push(`fetch ${answer.status}`);
+  } catch {
+    said.push("fetch blocked");
+  }
+  put();
+  await new Promise<void>((done) => {
+    const tag = document.createElement("link");
+    tag.rel = "stylesheet";
+    tag.href = `${origin}/index.html?probe=1`;
+    tag.onload = () => { said.push("file load ok"); done(); };
+    tag.onerror = () => { said.push("file load blocked"); done(); };
+    document.head.append(tag);
+    setTimeout(done, 3000);
+  });
+  put();
+  setTimeout(() => { said.push(ready ? "frame ok" : "frame blocked"); put(); }, MEMORY_MAP_READY_MS);
 }
 
 async function refresh(): Promise<void> {
