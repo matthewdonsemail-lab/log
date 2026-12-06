@@ -1,5 +1,7 @@
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { createHash } from "node:crypto";
+import { storedCards } from "../memoryMap/helpers/kitServer.ts";
+import { pruneState, putState } from "../../../storage/state/index.ts";
 import { rulesLine } from "../../server/helpers/agentRules.ts";
 import { guideLine } from "../../server/helpers/guides.ts";
 import { MEMORY_MAP_DEPS } from "../memoryMap/client.ts";
@@ -573,6 +575,16 @@ export function dressedCards(cards: KitCard[], deps: KitCardsDeps): KitCard[] {
 }
 
 const kept = new Map<string, KitCardsPayload>();
+const REV = /^[0-9a-f]{24}$/;
+
+const KEPT_MS = 24 * 60 * 60 * 1000;
+
+function keepStored(payload: KitCardsPayload): void {
+  try {
+    putState("kitCards", payload.rev, payload);
+    pruneState("kitCards", "", Date.now() - KEPT_MS);
+  } catch {}
+}
 
 export function keepCards(payload: KitCardsPayload): void {
   kept.delete(payload.rev);
@@ -581,9 +593,12 @@ export function keepCards(payload: KitCardsPayload): void {
     if (kept.size <= KIT_CARDS_LIMITS.kept) break;
     kept.delete(rev);
   }
+  if (REV.test(payload.rev)) keepStored(payload);
 }
 
-export const keptCards = (rev: string): KitCardsPayload | null => kept.get(rev) ?? null;
+export function keptCards(rev: string): KitCardsPayload | null {
+  return kept.get(rev) ?? (storedCards(rev) as KitCardsPayload | null);
+}
 
 export function kitCardsUrl(origin: string, rev: string): string {
   return `${origin}/?log=${KIT_CARDS_VIEW}&rev=${encodeURIComponent(rev)}`;
@@ -633,7 +648,7 @@ function drawCards(input: unknown, ui: boolean, deps: KitCardsDeps, before: KitC
   const cards = dressedCards(read.cards, deps);
   const rev = createHash("sha256").update(JSON.stringify([read.title, cards])).digest("hex").slice(0, 24);
   keepCards({ rev, ...(read.title ? { title: read.title } : {}), cards });
-  const origin = deps.serve(dist, { cards: keptCards, avatar: deps.avatar });
+  const origin = deps.serve(dist, { cards: (rev) => keptCards(rev), avatar: deps.avatar });
   const view = { url: kitCardsUrl(origin, rev), rev: `cards:${rev}`, ask: {}, still: true };
   const said = `${read.cards.length === 1 ? "The card is" : `${read.cards.length} cards are`} shown to the person. What they press or type there comes to you as their next message; nothing was sent to anyone. Don't repeat the cards as text.`;
   const shown = read.cards.map((card) => ({ id: card.id, title: cardLabel(card) }));

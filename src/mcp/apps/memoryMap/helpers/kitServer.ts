@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import { join, normalize, sep } from "node:path";
+import { getState } from "../../../../storage/state/index.ts";
 import { KIT_CARDS_PATH } from "../../kitCards/types.ts";
 import { MEMORY_MAP_KIT_AVATAR_PATH, MEMORY_MAP_KIT_DATA_PATH, MEMORY_MAP_KIT_ENV, MEMORY_MAP_KIT_FRAME, MEMORY_MAP_KIT_PATH, MEMORY_MAP_KIT_THREAD_PATH, MEMORY_MAP_KIT_THREAD_VIEW, MEMORY_MAP_PORT, MEMORY_MAP_PORT_ENV } from "../types.ts";
 
@@ -54,6 +55,17 @@ function avatarAnswer(feed: Partial<KitFeed>, hash: string): Response {
 let serving: { dist: string; feed: Partial<KitFeed> } | null = null;
 let started = false;
 
+const CARDS_REV = /^[0-9a-f]{24}$/;
+
+export function storedCards(rev: string): unknown {
+  if (!CARDS_REV.test(rev)) return null;
+  try {
+    return getState("kitCards", rev)?.body ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export function serveKit(dist: string, feed: Partial<KitFeed>, env: Record<string, string | undefined> = process.env): string {
   serving = { dist, feed: { ...(serving?.dist === dist ? serving.feed : {}), ...feed } };
   if (started) return kitOrigin(env);
@@ -66,7 +78,8 @@ export function serveKit(dist: string, feed: Partial<KitFeed>, env: Record<strin
         if (!serving) return new Response("notServing", { status: 503 });
         if (url.pathname === MEMORY_MAP_KIT_DATA_PATH) return serving.feed.read ? Response.json(serving.feed.read(), { headers: { "cache-control": "no-store" } }) : new Response("notFound", { status: 404 });
         if (url.pathname === KIT_CARDS_PATH) {
-          const cards = serving.feed.cards?.(url.searchParams.get("rev") ?? "");
+          const rev = url.searchParams.get("rev") ?? "";
+          const cards = serving.feed.cards?.(rev) ?? storedCards(rev);
           return cards ? Response.json(cards, { headers: { "cache-control": "no-store" } }) : new Response("notFound", { status: 404 });
         }
         if (url.pathname === MEMORY_MAP_KIT_THREAD_PATH) {
