@@ -57,13 +57,38 @@ export function kitPictureUrl(avatar: string | null): string {
   return avatar && AVATAR_HASH.test(avatar) ? `${MEMORY_MAP_KIT_AVATAR_PATH}${avatar}` : "";
 }
 
-export const KIT_LOOKS = { iconOf: (appKey: string): string => kitIconUrl(appKey), knownIconOf: (appKey: string): string => (KIT_ICONS[appKey.replace(/[^a-z0-9]/g, "")] ? kitIconUrl(appKey.replace(/[^a-z0-9]/g, "")) : ""), pictureOf: (avatar: string | null): string => kitPictureUrl(avatar) };
+export const KIT_FACE_TONES: readonly (readonly [string, string])[] = [
+  ["#aab6cc", "#7f8ca6"],
+  ["#c4b89c", "#958769"],
+  ["#9ec0ba", "#6a938c"],
+  ["#b4aed2", "#8780ad"],
+  ["#cdaaa6", "#a57d78"],
+  ["#a9c4a8", "#789b77"],
+];
+
+export const KIT_LOOKS = { iconOf: (appKey: string): string => kitIconUrl(appKey), faceOf: (name: string): string => kitFaceUrl(name), knownIconOf: (appKey: string): string => (KIT_ICONS[appKey.replace(/[^a-z0-9]/g, "")] ? kitIconUrl(appKey.replace(/[^a-z0-9]/g, "")) : ""), pictureOf: (avatar: string | null): string => kitPictureUrl(avatar) };
 
 export function kitIconUrl(appKey: string): string {
   const { icon, color } = KIT_ICONS[appKey] ?? KIT_ICON_FALLBACK;
   const [width, height, , , path] = icon.icon;
   const drawn = Array.isArray(path) ? path.join(" ") : path;
   const side = Math.max(width, height) * 1.7;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${(width - side) / 2} ${(height - side) / 2} ${side} ${side}"><rect x="${(width - side) / 2}" y="${(height - side) / 2}" width="${side}" height="${side}" fill="${color}"/><path fill="#ffffff" d="${drawn}"/></svg>`;
+  const x = (width - side) / 2;
+  const y = (height - side) / 2;
+  const round = side * 0.23;
+  const rim = side * 0.025;
+  const box = `x="${x}" y="${y}" width="${side}" height="${side}" rx="${round}"`;
+  const shine = `<linearGradient id="shine" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity="0.26"/><stop offset="0.55" stop-color="#ffffff" stop-opacity="0"/><stop offset="1" stop-color="#000000" stop-opacity="0.16"/></linearGradient>`;
+  const edge = `<rect x="${x + rim / 2}" y="${y + rim / 2}" width="${side - rim}" height="${side - rim}" rx="${round - rim / 2}" fill="none" stroke="#ffffff" stroke-opacity="0.3" stroke-width="${rim}"/>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x} ${y} ${side} ${side}"><defs>${shine}</defs><rect ${box} fill="${color}"/><rect ${box} fill="url(#shine)"/><path fill="#ffffff" d="${drawn}"/>${edge}</svg>`;
+  return dataUrl(svg);
+}
+
+export function kitFaceUrl(name: string): string {
+  const letter = (/[\p{L}\p{N}]/u.exec(name)?.[0] ?? "?").toUpperCase();
+  const tone = KIT_FACE_TONES[[...name].reduce((mixed, char) => (Math.imul(mixed, 31) + (char.codePointAt(0) ?? 0)) >>> 0, 7) % KIT_FACE_TONES.length] ?? KIT_FACE_TONES[0];
+  const fill = `<linearGradient id="fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${tone[0]}"/><stop offset="1" stop-color="${tone[1]}"/></linearGradient>`;
+  const glow = `<radialGradient id="glow" cx="0.5" cy="0.2" r="0.75"><stop offset="0" stop-color="#ffffff" stop-opacity="0.4"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></radialGradient>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs>${fill}${glow}</defs><circle cx="32" cy="32" r="32" fill="url(#fill)"/><circle cx="32" cy="32" r="32" fill="url(#glow)"/><circle cx="32" cy="32" r="31.4" fill="none" stroke="#000000" stroke-opacity="0.08" stroke-width="1.2"/><text x="32" y="41.5" text-anchor="middle" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="26" font-weight="500" fill="#262a33" fill-opacity="0.72">${letter.replace(/[<>&"']/g, "")}</text></svg>`;
   return dataUrl(svg);
 }

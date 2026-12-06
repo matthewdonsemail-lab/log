@@ -478,16 +478,16 @@ function dressed(lead: KitLead | undefined, deps: KitCardsDeps): KitLead | undef
     known = deps.thread({ person: lead.name, platform: lead.platform ?? null });
   } catch {}
   const platform = lead.platform ?? known?.platform;
-  const picture = KIT_LOOKS.pictureOf(known?.avatar ?? null);
-  return { ...lead, ...(platform ? { platform, icon: KIT_LOOKS.iconOf(platform) } : {}), ...(picture ? { picture } : {}) };
+  const picture = KIT_LOOKS.pictureOf(known?.avatar ?? null) || KIT_LOOKS.faceOf(lead.name);
+  return { ...lead, ...(platform ? { platform, icon: KIT_LOOKS.iconOf(platform) } : {}), picture };
 }
 
 function dressedItem(item: KitItem, deps: KitCardsDeps): KitItem {
   const pictured = (name: string): string | null => {
     try {
-      return KIT_LOOKS.pictureOf(deps.thread({ person: name, platform: item.platform ?? null })?.avatar ?? null);
+      return KIT_LOOKS.pictureOf(deps.thread({ person: name, platform: item.platform ?? null })?.avatar ?? null) || KIT_LOOKS.faceOf(name);
     } catch {
-      return null;
+      return KIT_LOOKS.faceOf(name);
     }
   };
   const picture = item.person ? pictured(item.person.name) : null;
