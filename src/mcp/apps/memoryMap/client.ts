@@ -143,7 +143,8 @@ function runPersonThread(person: string, platform: string | null, ui: boolean, d
   const dist = ui ? deps.kit() : null;
   if (!dist) return { content: [{ type: "text", text: threadText(thread) }], structuredContent: { ...summary, drawn: false } };
   const origin = deps.serve(dist, feedOf(deps));
-  const view: MemoryMapView = { url: kitThreadUrl(origin, { person: thread.person, platform: thread.platform }, thread.rev), rev: `thread:${thread.rev}`, ask: { person: thread.person, platform: thread.platform } };
+  const url = kitThreadUrl(origin, { person: thread.person, platform: thread.platform }, thread.rev);
+  const view: MemoryMapView = { url, rev: `thread:${thread.rev}`, ask: { person: thread.person, platform: thread.platform }, search: new URL(url).search, data: { thread: withPicturesInline(kitThreadOf(thread, KIT_LOOKS), deps.avatar) } };
   return { content: [{ type: "text", text: `${threadText(thread)}\nThe chat is shown to the person as a thread with suggestions to pick. Say what stands out in a sentence or two; send nothing to ${thread.person} unless the owner asks.` }], structuredContent: { ...summary, drawn: true }, _meta: { [REPORT_VIEW_META_KEY]: view } };
 }
 
