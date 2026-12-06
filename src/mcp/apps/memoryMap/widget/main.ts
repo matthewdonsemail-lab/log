@@ -1,6 +1,7 @@
 import { App as HostApp, applyDocumentTheme } from "@modelcontextprotocol/ext-apps";
 import type { McpUiHostContext } from "@modelcontextprotocol/ext-apps";
-import { MEMORY_MAP_ASK_MAX, MEMORY_MAP_ASK_MESSAGE, MEMORY_MAP_DATA_ID, MEMORY_MAP_KIT_PARTS, MEMORY_MAP_READY_MESSAGE, MEMORY_MAP_READY_MS, MEMORY_MAP_REFRESH_MS, MEMORY_MAP_TOOL } from "../types.ts";
+import { HARNESS_KIT_COLOURS, HARNESS_LOOKS, MEMORY_MAP_ASK_MAX, MEMORY_MAP_ASK_MESSAGE, MEMORY_MAP_DATA_ID, MEMORY_MAP_KIT_PARTS, MEMORY_MAP_READY_MESSAGE, MEMORY_MAP_READY_MS, MEMORY_MAP_REFRESH_MS, MEMORY_MAP_TOOL } from "../types.ts";
+import type { HarnessLook } from "../types.ts";
 
 interface MapView {
   url: string;
@@ -31,11 +32,39 @@ const partOf = (id: string): string => document.getElementById(id)?.textContent 
 const kitHere = (): boolean => Boolean(partOf(MEMORY_MAP_KIT_PARTS.kit));
 const live = (view: MapView): boolean => Boolean(view.search && view.data && kitHere());
 
+let hostColours: Record<string, string | undefined> = {};
+let lookKey = "";
+
+function harnessName(): string {
+  const name = app.getHostVersion()?.name ?? "";
+  return !name || /claude/i.test(name) ? "claudeCode" : name;
+}
+
+function lookNow(): HarnessLook | null {
+  const known = HARNESS_LOOKS[harnessName()]?.[theme] ?? null;
+  const primary = hostColours["--color-background-primary"];
+  if (!primary) return known;
+  const secondary = hostColours["--color-background-secondary"] ?? known?.card ?? primary;
+  const tertiary = hostColours["--color-background-tertiary"] ?? known?.plate ?? primary;
+  return { canvas: primary, card: secondary, plate: tertiary, code: tertiary, page: secondary };
+}
+
+function lookCss(look: HarnessLook | null): string {
+  if (!look) return "";
+  const pairs = (Object.keys(HARNESS_KIT_COLOURS) as (keyof HarnessLook)[]).flatMap((role) => HARNESS_KIT_COLOURS[role].map((name) => `${name}:${look[role]}!important`));
+  return `html[data-kit-theme="${theme}"],html[data-kit-theme="${theme}"] *{${pairs.join(";")}}`;
+}
+
 function themed(context: McpUiHostContext | undefined): void {
   const next = context?.theme === "dark" ? "dark" : context?.theme === "light" ? "light" : theme;
   applyDocumentTheme(next);
-  if (next === theme) return;
+  hostColours = (context?.styles?.variables ?? hostColours) as Record<string, string | undefined>;
   theme = next;
+  const look = lookNow();
+  const key = `${next}|${JSON.stringify(look)}`;
+  if (key === lookKey) return;
+  lookKey = key;
+  document.documentElement.style.setProperty("--logCanvas", look?.canvas ?? "");
   if (!shown) return;
   if (live(shown)) return showLive(shown);
   const frame = root.querySelector("iframe");
@@ -68,7 +97,7 @@ globalThis.__logAsk=function(text){parent.postMessage({${MEMORY_MAP_ASK_MESSAGE}
 }
 
 function kitPage(view: MapView): string {
-  return `<!doctype html><html data-kit-theme="${theme}"><head><meta charset="utf-8"><style>${partOf(MEMORY_MAP_KIT_PARTS.css)}</style><style>${KIT_ONLY}${view.still ? CARDS_FIT : ""}</style></head><body><div id="root"></div><div id="kit"></div><script>${prelude(view)}</script><script type="module">${partOf(MEMORY_MAP_KIT_PARTS.modules)}</script><script type="module">${partOf(MEMORY_MAP_KIT_PARTS.kit)}</script></body></html>`;
+  return `<!doctype html><html data-kit-theme="${theme}"><head><meta charset="utf-8"><style>${partOf(MEMORY_MAP_KIT_PARTS.css)}</style><style>${KIT_ONLY}${view.still ? CARDS_FIT : ""}${lookCss(lookNow())}</style></head><body><div id="root"></div><div id="kit"></div><script>${prelude(view)}</script><script type="module">${partOf(MEMORY_MAP_KIT_PARTS.modules)}</script><script type="module">${partOf(MEMORY_MAP_KIT_PARTS.kit)}</script></body></html>`;
 }
 
 function fitCards(frame: HTMLIFrameElement): void {
