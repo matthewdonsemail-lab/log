@@ -157,17 +157,18 @@ A list of people is a `rows` part where every row has a `person` lead (name as t
 
 Add `"opened": true` to an item for its opened card: every turn of a chat, an event's when and where in wells with who is invited (`attendees`, each `going`, `declined`, `maybe` or `waiting`) and a Join button (`join`).
 
-Figures and progress have their own parts:
+Each part is a block that fits many kinds of data, not only the example it was drawn from:
 
-- `facts`: wells with a label and a value; `was` shows the old value struck through (`{ "label": "Dinner", "value": "8:00 PM", "was": "7:30" }`)
-- `chart`: `points` as a line, with `value`, `change` and `label` above it
-- `table`: a small table in a well, `cells` with the column names first
-- `days`: a strip of days, the one that matters `on`
-- `steps`: where something stands (`label` "10 min left", `done` 3, `of` 4)
-- `player`: a track or playlist with play controls
-- `files`, `quote` (someone's words with their face) and `people` (a strip of faces)
+- `text`: quiet grey words with the ones that matter in `**bold**`. `[[gmail]]` puts an app's logo inline and `[label](https://…)` is a bold underlined link. A `lead` puts a tile at its left; alone in a card with no head it is a one-line card ("Your **$874.99** rent is due **Nov 1**.")
+- `rows` with `inline: true`: one line each, the title bold and the detail quiet after it, a small logo first ("**Flight** leaves Thursday, 8:05 AM"; who is invited and whether they are going)
+- `facts`: wells with a label, a big value, `was` struck through and a `note` under; a `platform` puts its logo by the label (`{ "label": "Your ride", "value": "7:35 PM", "was": "7:05", "platform": "uber" }`)
+- `days`: when things happen across a week, as one span over the days that are `on`, a logo where it starts and the last day's `note` at its end: a delivery, a trip, the days a meeting runs
+- `steps`: how far along anything with stages is (`label` "10 min left", `done` 2, `of` 5), over a `picture` such as a map, with a `heading`: an order, a build, a review
+- `chart`: `points` as a line (or `shape` "steps" for a balance), the `value` big above it, `period`, money `up` and `down`, and `axis` dates under it
+- `pictures` with `captions`, `poster` (one big picture with an app chip and a caption over it), `player` (`look` card with `covers` either side, or pill tinted from the cover)
+- `table`, `quote` (a bubble with their face), `people` (faces in a well; `missing: true` for someone not on it yet) and `files` (pills, or preview tiles when each has a `picture`)
 
-A row can end in a word (`end`: "Going", "-$240"). A card with parts and no head is a one-line card.
+A row's `end` stays quiet when it is a word ("Going") and goes bold when it is a figure ("-$240"), green when it starts with +; `on: true` tints the row. An `app` lead takes more `platforms`: two show as a badge on its corner, three fan out behind it. A `date` lead is a calendar leaf with the month and day.
 
 A `person` lead takes a name and platform; log adds their picture and the platform's badge. Each button's `ask` is what pressing it says to you, as their next message. A draft they edited comes with it, so send the edited text. Nothing is sent to anyone from a card.
 

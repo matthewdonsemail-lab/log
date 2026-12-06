@@ -270,6 +270,8 @@ export const mcpServer = {
       { kind: 'symbol', file: 'src/mcp/apps/kitCards/client.ts', name: 'itemText' },
       { kind: 'symbol', file: 'src/mcp/apps/kitCards/types.ts', name: 'KIT_ITEM_FACES' },
       { kind: 'symbol', file: 'src/mcp/apps/kitCards/types.ts', name: 'KIT_ATTENDEE_ANSWERS' },
+      { kind: 'symbol', file: 'src/mcp/apps/kitCards/types.ts', name: 'KIT_CHART_SHAPES' },
+      { kind: 'symbol', file: 'src/mcp/apps/kitCards/types.ts', name: 'KIT_PLAYER_LOOKS' },
       { kind: 'symbol', file: 'src/mcp/apps/kitCards/client.ts', name: 'cardsText' },
       { kind: 'symbol', file: 'src/mcp/apps/kitCards/client.ts', name: 'dressedCards' },
       { kind: 'symbol', file: 'src/mcp/apps/kitCards/client.ts', name: 'keepCards' },

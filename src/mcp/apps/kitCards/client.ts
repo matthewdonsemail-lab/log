@@ -7,8 +7,8 @@ import type { MemoryMapDeps } from "../memoryMap/client.ts";
 import { KIT_LOOKS } from "../memoryMap/helpers/index.ts";
 import { MEMORY_MAP_KIT_ENV } from "../memoryMap/types.ts";
 import { REPORT_VIEW_META_KEY } from "../report/types.ts";
-import { KIT_BUTTON_TONES, KIT_CARD_FAMILIES, KIT_ATTENDEE_ANSWERS, KIT_CARD_STATES, KIT_CARDS_INPUT_SCHEMA, KIT_CARDS_LIMITS, KIT_CARDS_OUTPUT_SCHEMA, KIT_CARDS_TOOL, KIT_CARDS_VIEW, KIT_DOCUMENT_LOOKS, KIT_EVENT_STATUSES, KIT_GLYPHS, KIT_ITEM_FACES, KIT_PART_KINDS } from "./types.ts";
-import type { KitAttendee, KitButton, KitCard, KitCardsDropped, KitCardsPayload, KitHead, KitItem, KitLead, KitPart, KitRow, KitTurn } from "./types.ts";
+import { KIT_BUTTON_TONES, KIT_CARD_FAMILIES, KIT_ATTENDEE_ANSWERS, KIT_CARD_STATES, KIT_CHART_SHAPES, KIT_PLAYER_LOOKS, KIT_CARDS_INPUT_SCHEMA, KIT_CARDS_LIMITS, KIT_CARDS_OUTPUT_SCHEMA, KIT_CARDS_TOOL, KIT_CARDS_VIEW, KIT_DOCUMENT_LOOKS, KIT_EVENT_STATUSES, KIT_GLYPHS, KIT_ITEM_FACES, KIT_PART_KINDS } from "./types.ts";
+import type { KitAttendee, KitButton, KitCard, KitCardsDropped, KitCardsPayload, KitDay, KitFact, KitFile, KitHead, KitItem, KitLead, KitMark, KitPart, KitRow, KitTurn } from "./types.ts";
 
 type ObjectSchema = { type: "object"; [key: string]: unknown };
 type Loose = Record<string, unknown>;
@@ -31,7 +31,7 @@ export function kitCardsTool(): KitCardsToolDefinition {
       "Draw cards in the chat, each built the same way: a head (who or what it is about, a title, and whether it is working, done or failed), a body of parts, and buttons.",
       "Use it for anything the owner has to read and answer: a drafted message to approve (family draft, with a draft part and Send and Discard buttons), a question with answers (family ask), something you propose (family action), a job that is running (family task, with progress), or a note or a link.",
       "To show one thing from an app the way that kind of thing looks, give the card an item instead of head and parts: a conversation with one person (their picture, the app's badge and the last two turns as overlapping sheets), a group thread, an email, an event, a task, a document, a page, a picture or a notice. A list of people is a rows part with person leads; a table is a sheet part. Give an item opened: true for its opened card (every turn, facts in wells, who is invited and how each answered).",
-      "Figures and progress have their own parts: facts (a label, a value and the old value struck through), chart (a line with its figure), table, days (a strip of days), steps (10 min left, 3 of 4), player, files, quote and people (a strip of faces). A card with parts and no head is a one-line card.",
+      "Each part is a block that fits many kinds of data: facts (wells with a big value and the old one struck through), chart (a figure over a line, dates under it), table, days (when things happen across a week, as one span), steps (how far along anything with stages is, over a picture when given), player, poster, files, quote and people (a strip of faces). Bold the words that matter in text and keep the rest quiet; [[gmail]] puts an app's logo inline. A card with parts and no head is a one-line card.",
       "A person lead takes a name and platform; log adds their picture and the platform's badge. A button's ask is what pressing it says to you, as the owner's next message; a draft the owner edited comes with it. Nothing is sent to anyone from a card.",
       `It is drawn by the card kit on this computer (${MEMORY_MAP_KIT_ENV} names its folder); without it, and on hosts that can't draw, the cards come back as text.`,
       'Example: {"cards":[{"family":"draft","head":{"title":"Reply to Sam","subtitle":["Discord"],"lead":{"kind":"person","name":"Sam","platform":"discord"}},"parts":[{"kind":"draft","to":"Sam","text":"sounds good, thursday works"}],"buttons":[{"label":"Send","tone":"primary","ask":"Send the reply to Sam on Discord"},{"label":"Discard","ask":"Drop the reply to Sam"}]}]}',
@@ -57,6 +57,14 @@ const pictureOf = (value: unknown): string => {
   return /^https:\/\//i.test(url) || /^data:image\/(png|jpeg|gif|webp);base64,/i.test(url) ? url : "";
 };
 
+const TOKEN = /\[\[([a-z0-9 ._-]{1,40})\]\]/gi;
+
+function markOf(given: Loose | null): KitMark {
+  const platform = given ? words(given.platform, KIT_CARDS_LIMITS.line).toLowerCase() : "";
+  const icon = given ? pictureOf(given.icon) : "";
+  return { ...(platform ? { platform } : {}), ...(icon ? { icon } : {}) };
+}
+
 export function leadOf(value: unknown): KitLead | null {
   const given = loose(value);
   if (!given) return null;
@@ -65,11 +73,20 @@ export function leadOf(value: unknown): KitLead | null {
     const name = words(given.name, KIT_CARDS_LIMITS.line);
     return name ? { kind: "person", name, ...(platform ? { platform } : {}) } : null;
   }
-  if (given.kind === "app") return platform ? { kind: "app", platform } : null;
+  if (given.kind === "app") {
+    const apps = [...new Set([platform, ...listed(given.platforms, KIT_CARDS_LIMITS.apps + 1).map((each) => words(each, KIT_CARDS_LIMITS.line).toLowerCase())].filter(Boolean))];
+    const icon = pictureOf(given.icon);
+    const more = apps.slice(1, KIT_CARDS_LIMITS.apps).map((each) => ({ platform: each }));
+    return apps[0] ? { kind: "app", platform: apps[0], ...(icon ? { icon } : {}), ...(more.length ? { more } : {}) } : null;
+  }
   if (given.kind === "glyph") return { kind: "glyph", glyph: oneOf(KIT_GLYPHS, given.glyph) ?? "unknown" };
   if (given.kind === "picture") {
     const src = pictureOf(given.src);
     return src ? { kind: "picture", src } : null;
+  }
+  if (given.kind === "date") {
+    const when = whenOf(given.when ?? given.date);
+    return when === null ? null : { kind: "date", when };
   }
   if (given.kind === "hint") {
     const hint = words(given.hint, KIT_CARDS_LIMITS.line);
@@ -87,7 +104,7 @@ function rowOf(value: unknown): KitRow | null {
   const ask = words(given.ask, KIT_CARDS_LIMITS.ask);
   const lead = leadOf(given.lead);
   const end = words(given.end, KIT_CARDS_LIMITS.line);
-  return { title, ...(detail ? { detail } : {}), ...(url ? { url } : {}), ...(ask ? { ask } : {}), ...(end ? { end } : {}), ...(lead ? { lead } : {}) };
+  return { title, ...(detail ? { detail } : {}), ...(url ? { url } : {}), ...(ask ? { ask } : {}), ...(end ? { end } : {}), ...(lead ? { lead } : {}), ...(given.on === true ? { on: true } : {}) };
 }
 
 export function partOf(value: unknown): KitPart | string {
@@ -97,7 +114,8 @@ export function partOf(value: unknown): KitPart | string {
   if (kind === "divider") return { kind };
   if (kind === "text") {
     const markdown = words(given.markdown ?? given.text, KIT_CARDS_LIMITS.text);
-    return markdown ? { kind, markdown } : "text needs markdown";
+    const lead = leadOf(given.lead);
+    return markdown ? { kind, markdown, ...(lead ? { lead } : {}) } : "text needs markdown";
   }
   if (kind === "note") {
     const text = words(given.text, KIT_CARDS_LIMITS.line);
@@ -111,7 +129,7 @@ export function partOf(value: unknown): KitPart | string {
   if (kind === "rows") {
     const rows = listed(given.rows, KIT_CARDS_LIMITS.rows).map(rowOf).filter((row): row is KitRow => row !== null);
     const heading = words(given.heading, KIT_CARDS_LIMITS.line);
-    return rows.length ? { kind, rows, ...(heading ? { heading } : {}) } : "rows needs at least one row with a title";
+    return rows.length ? { kind, rows, ...(heading ? { heading } : {}), ...(given.inline === true ? { inline: true } : {}) } : "rows needs at least one row with a title";
   }
   if (kind === "draft") {
     const text = words(given.text, KIT_CARDS_LIMITS.text);
@@ -142,9 +160,10 @@ export function partOf(value: unknown): KitPart | string {
         const label = fact ? words(fact.label, KIT_CARDS_LIMITS.line) : "";
         const value = fact ? words(fact.value, KIT_CARDS_LIMITS.line) : "";
         const was = fact ? words(fact.was, KIT_CARDS_LIMITS.line) : "";
-        return label && value ? { label, value, ...(was ? { was } : {}) } : null;
+        const note = fact ? words(fact.note, KIT_CARDS_LIMITS.line) : "";
+        return label && value ? { label, value, ...(was ? { was } : {}), ...(note ? { note } : {}), ...markOf(fact) } : null;
       })
-      .filter((fact): fact is { label: string; value: string; was?: string } => fact !== null);
+      .filter((fact): fact is KitFact => fact !== null);
     return facts.length ? { kind, facts } : "facts needs at least one fact with a label and a value";
   }
   if (kind === "quote") {
@@ -159,9 +178,9 @@ export function partOf(value: unknown): KitPart | string {
         const person = loose(each);
         const name = person ? words(person.name, KIT_CARDS_LIMITS.line) : typeof each === "string" ? words(each, KIT_CARDS_LIMITS.line) : "";
         const platform = person ? words(person.platform, KIT_CARDS_LIMITS.line).toLowerCase() : "";
-        return name ? { name, ...(platform ? { platform } : {}) } : null;
+        return name ? { name, ...(platform ? { platform } : {}), ...(person?.missing === true ? { missing: true } : {}) } : null;
       })
-      .filter((person): person is { name: string; platform?: string } => person !== null);
+      .filter((person): person is { name: string; platform?: string; missing?: boolean } => person !== null);
     const heading = words(given.heading, KIT_CARDS_LIMITS.line);
     return people.length ? { kind, people, ...(heading ? { heading } : {}) } : "people needs at least one person with a name";
   }
@@ -172,9 +191,9 @@ export function partOf(value: unknown): KitPart | string {
         const label = given1 ? words(given1.label, KIT_CARDS_LIMITS.line) : "";
         const day = given1 ? words(typeof given1.day === "number" ? String(given1.day) : given1.day, KIT_CARDS_LIMITS.line) : "";
         const note = given1 ? words(given1.note, KIT_CARDS_LIMITS.line) : "";
-        return label && day ? { label, day, ...(note ? { note } : {}), ...(given1?.on === true ? { on: true } : {}) } : null;
+        return label && day ? { label, day, ...(note ? { note } : {}), ...(given1?.on === true ? { on: true } : {}), ...markOf(given1) } : null;
       })
-      .filter((day): day is { label: string; day: string; note?: string; on?: boolean } => day !== null);
+      .filter((day): day is KitDay => day !== null);
     return days.length ? { kind, days } : "days needs at least one day with a label and a day";
   }
   if (kind === "chart") {
@@ -182,20 +201,36 @@ export function partOf(value: unknown): KitPart | string {
     const value = words(given.value, KIT_CARDS_LIMITS.line);
     const label = words(given.label, KIT_CARDS_LIMITS.line);
     const change = words(given.change, KIT_CARDS_LIMITS.line);
-    return points.length >= 2 ? { kind, points, ...(value ? { value } : {}), ...(label ? { label } : {}), ...(change ? { change } : {}) } : "chart needs at least two points";
+    const axis = listed(given.axis, KIT_CARDS_LIMITS.axis).map((each) => words(each, KIT_CARDS_LIMITS.line)).filter(Boolean);
+    const period = words(given.period, KIT_CARDS_LIMITS.line);
+    const up = words(given.up, KIT_CARDS_LIMITS.line);
+    const down = words(given.down, KIT_CARDS_LIMITS.line);
+    const shape = oneOf(KIT_CHART_SHAPES, given.shape);
+    return points.length >= 2 ? { kind, points, ...(value ? { value } : {}), ...(label ? { label } : {}), ...(change ? { change } : {}), ...(axis.length ? { axis } : {}), ...(period ? { period } : {}), ...(up ? { up } : {}), ...(down ? { down } : {}), ...(shape ? { shape } : {}) } : "chart needs at least two points";
   }
   if (kind === "steps") {
     const label = words(given.label, KIT_CARDS_LIMITS.line);
     const of = countOf(given.of);
     const done = countOf(given.done);
     const detail = words(given.detail, KIT_CARDS_LIMITS.line);
-    return label && of !== null && of >= 1 && of <= 12 && done !== null ? { kind, label, done: Math.min(done, of), of, ...(detail ? { detail } : {}) } : "steps needs label, done and of (1 to 12)";
+    const heading = words(given.heading, KIT_CARDS_LIMITS.line);
+    const picture = pictureOf(given.picture);
+    return label && of !== null && of >= 1 && of <= 12 && done !== null ? { kind, label, done: Math.min(done, of), of, ...(detail ? { detail } : {}), ...(heading ? { heading } : {}), ...(picture ? { picture } : {}) } : "steps needs label, done and of (1 to 12)";
   }
   if (kind === "player") {
     const title = words(given.title, KIT_CARDS_LIMITS.line);
     const detail = words(given.detail, KIT_CARDS_LIMITS.line);
     const picture = pictureOf(given.picture);
-    return title ? { kind, title, ...(detail ? { detail } : {}), ...(picture ? { picture } : {}), ...(given.playing === true ? { playing: true } : {}) } : "player needs title";
+    const look = oneOf(KIT_PLAYER_LOOKS, given.look);
+    const covers = listed(given.covers, KIT_CARDS_LIMITS.covers).map(pictureOf).filter(Boolean);
+    const at = typeof given.at === "number" && Number.isFinite(given.at) ? Math.max(0, Math.min(100, given.at)) : null;
+    return title ? { kind, title, ...(detail ? { detail } : {}), ...(picture ? { picture } : {}), ...(given.playing === true ? { playing: true } : {}), ...(look ? { look } : {}), ...(covers.length ? { covers } : {}), ...(at === null ? {} : { at }), ...markOf(given) } : "player needs title";
+  }
+  if (kind === "poster") {
+    const src = pictureOf(given.src ?? given.picture);
+    const caption = words(given.caption, KIT_CARDS_LIMITS.line);
+    const label = words(given.label, KIT_CARDS_LIMITS.line);
+    return src ? { kind, src, ...(caption ? { caption } : {}), ...(label ? { label } : {}), ...markOf(given) } : "poster needs an https or data image src";
   }
   if (kind === "files") {
     const files = listed(given.files, KIT_CARDS_LIMITS.files)
@@ -205,9 +240,10 @@ export function partOf(value: unknown): KitPart | string {
         const type = file ? words(file.type, 8).toUpperCase() : "";
         const detail = file ? words(file.detail, KIT_CARDS_LIMITS.line) : "";
         const url = file ? linkOf(file.url) : "";
-        return name ? { name, ...(type ? { type } : {}), ...(detail ? { detail } : {}), ...(url ? { url } : {}) } : null;
+        const picture = file ? pictureOf(file.picture) : "";
+        return name ? { name, ...(type ? { type } : {}), ...(detail ? { detail } : {}), ...(url ? { url } : {}), ...(picture ? { picture } : {}) } : null;
       })
-      .filter((file): file is { name: string; type?: string; detail?: string; url?: string } => file !== null);
+      .filter((file): file is KitFile => file !== null);
     return files.length ? { kind, files } : "files needs at least one file with a name";
   }
   if (kind === "table") {
@@ -223,8 +259,10 @@ export function partOf(value: unknown): KitPart | string {
     const name = words(given.name, KIT_CARDS_LIMITS.line);
     return cells.length && wide ? { kind, cells, ...(name ? { name } : {}) } : "sheet needs cells: rows of text";
   }
-  const pictures = listed(given.pictures, KIT_CARDS_LIMITS.pictures).map(pictureOf).filter(Boolean);
-  return pictures.length ? { kind: "pictures", pictures } : "pictures needs https or data image URLs";
+  const given1 = listed(given.pictures, KIT_CARDS_LIMITS.pictures).map((each, at) => ({ src: pictureOf(each), caption: words(listed(given.captions, KIT_CARDS_LIMITS.pictures)[at], KIT_CARDS_LIMITS.line) })).filter((each) => each.src);
+  const pictures = given1.map((each) => each.src);
+  const captions = given1.map((each) => each.caption);
+  return pictures.length ? { kind: "pictures", pictures, ...(captions.some(Boolean) ? { captions } : {}) } : "pictures needs https or data image URLs";
 }
 
 function whenOf(value: unknown): number | null {
@@ -370,23 +408,24 @@ export function cardsOf(input: unknown): { title: string; cards: KitCard[]; drop
 }
 
 function partText(part: KitPart): string {
-  if (part.kind === "text") return part.markdown;
+  if (part.kind === "text") return part.markdown.replace(TOKEN, "").replace(/ {2,}/g, " ").replace(/ ([.,;:!?])/g, "$1");
   if (part.kind === "note") return `✓ ${part.text}`;
   if (part.kind === "link") return part.label ? `${part.label}: ${part.url}` : part.url;
   if (part.kind === "rows") return [...(part.heading ? [part.heading] : []), ...part.rows.map((row) => `- ${row.title}${row.detail ? ` (${row.detail})` : ""}${row.end ? `: ${row.end}` : ""}${row.url ? ` ${row.url}` : ""}`)].join("\n");
-  if (part.kind === "facts") return part.facts.map((fact) => `${fact.label}: ${fact.value}${fact.was ? ` (was ${fact.was})` : ""}`).join("\n");
+  if (part.kind === "facts") return part.facts.map((fact) => `${fact.label}: ${fact.value}${fact.was ? ` (was ${fact.was})` : ""}${fact.note ? `. ${fact.note}` : ""}`).join("\n");
   if (part.kind === "quote") return `> ${part.text}${part.name ? `\n> ${part.name}` : ""}`;
   if (part.kind === "table") return part.cells.map((row) => `| ${row.join(" | ")} |`).join("\n");
-  if (part.kind === "people") return `${part.heading ? `${part.heading}: ` : ""}${part.people.map((person) => person.name).join(", ")}`;
+  if (part.kind === "people") return `${part.heading ? `${part.heading}: ` : ""}${part.people.map((person) => (person.missing ? `${person.name} (not on it)` : person.name)).join(", ")}`;
   if (part.kind === "days") return part.days.map((day) => `${day.on ? "[" : ""}${day.label} ${day.day}${day.on ? "]" : ""}${day.note ? ` ${day.note}` : ""}`).join("  ");
-  if (part.kind === "chart") return `${[part.label, part.value, part.change].filter(Boolean).join(" ")} (${part.points[0]} to ${part.points[part.points.length - 1]}, ${part.points.length} points)`.trim();
-  if (part.kind === "steps") return `${part.label} (${part.done} of ${part.of})${part.detail ? ` ${part.detail}` : ""}`;
+  if (part.kind === "chart") return `${[part.label, part.value, part.change, part.period, part.up ? `in ${part.up}` : "", part.down ? `out ${part.down}` : ""].filter(Boolean).join(" ")} (${part.points[0]} to ${part.points[part.points.length - 1]}, ${part.points.length} points)`.trim();
+  if (part.kind === "poster") return `(picture${part.label ? ` from ${part.label}` : ""})${part.caption ? ` ${part.caption}` : ""}`;
+  if (part.kind === "steps") return `${part.heading ? `${part.heading}: ` : ""}${part.label} (${part.done} of ${part.of})${part.detail ? ` ${part.detail}` : ""}`;
   if (part.kind === "player") return `${part.playing ? "Playing" : "Paused"}: ${part.title}${part.detail ? ` (${part.detail})` : ""}`;
   if (part.kind === "files") return part.files.map((file) => `- ${file.name}${file.detail ? ` (${file.detail})` : ""}${file.url ? ` ${file.url}` : ""}`).join("\n");
   if (part.kind === "draft") return [`Draft${part.to ? ` to ${part.to}` : ""}${part.subject ? `, subject "${part.subject}"` : ""}:`, part.text].join("\n");
   if (part.kind === "answer") return "(the owner can type their own answer)";
   if (part.kind === "sources") return `From: ${part.sources.map((source) => (source.url ? `${source.title} ${source.url}` : source.title)).join("; ")}`;
-  if (part.kind === "pictures") return `(${part.pictures.length} ${part.pictures.length === 1 ? "picture" : "pictures"})`;
+  if (part.kind === "pictures") return `(${part.pictures.length} ${part.pictures.length === 1 ? "picture" : "pictures"}${part.captions ? `: ${part.captions.filter(Boolean).join("; ")}` : ""})`;
   if (part.kind === "sheet") return [...(part.name ? [part.name] : []), ...part.cells.map((row) => `| ${row.join(" | ")} |`)].join("\n");
   return "";
 }
@@ -419,9 +458,20 @@ export interface KitCardsDeps {
   avatar: MemoryMapDeps["avatar"];
 }
 
+const iconFor = (mark: KitMark): KitMark => {
+  const icon = mark.icon || (mark.platform ? KIT_LOOKS.knownIconOf(mark.platform) : "");
+  return icon ? { ...mark, icon } : mark;
+};
+
+const inlineIcons = (markdown: string): string =>
+  markdown.replace(TOKEN, (_whole, name: string) => {
+    const icon = KIT_LOOKS.knownIconOf(name.trim().toLowerCase());
+    return icon ? `![icon](${icon})` : "";
+  });
+
 function dressed(lead: KitLead | undefined, deps: KitCardsDeps): KitLead | undefined {
   if (!lead) return undefined;
-  if (lead.kind === "app") return { ...lead, icon: KIT_LOOKS.iconOf(lead.platform) };
+  if (lead.kind === "app") return { ...lead, icon: lead.icon || KIT_LOOKS.iconOf(lead.platform), ...(lead.more ? { more: lead.more.map(iconFor) } : {}) };
   if (lead.kind !== "person") return lead;
   let known: ReturnType<KitCardsDeps["thread"]> = null;
   try {
@@ -464,6 +514,18 @@ function dressedItem(item: KitItem, deps: KitCardsDeps): KitItem {
   };
 }
 
+function dressedPart(part: KitPart, deps: KitCardsDeps): KitPart {
+  if (part.kind === "text") {
+    const lead = dressed(part.lead, deps);
+    const { lead: _bare, ...rest } = part;
+    return { ...rest, markdown: inlineIcons(part.markdown), ...(lead ? { lead } : {}) };
+  }
+  if (part.kind === "facts") return { ...part, facts: part.facts.map((fact) => ({ ...fact, ...iconFor(fact) })) };
+  if (part.kind === "days") return { ...part, days: part.days.map((day) => ({ ...day, ...iconFor(day) })) };
+  if (part.kind === "player" || part.kind === "poster") return { ...part, ...iconFor(part) };
+  return part;
+}
+
 export function dressedCards(cards: KitCard[], deps: KitCardsDeps): KitCard[] {
   return cards.map((card) => {
     const lead = dressed(card.head.lead, deps);
@@ -491,11 +553,12 @@ export function dressedCards(cards: KitCard[], deps: KitCardsDeps): KitCard[] {
               ? {
                   ...part,
                   people: part.people.map((person) => {
+                    if (person.missing) return person;
                     const lead = dressed({ kind: "person", name: person.name, ...(person.platform ? { platform: person.platform } : {}) }, deps);
                     return lead && lead.kind === "person" && lead.picture ? { ...person, picture: lead.picture } : person;
                   }),
                 }
-              : part,
+              : dressedPart(part, deps),
       ),
     };
   });

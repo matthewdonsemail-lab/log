@@ -3,15 +3,17 @@ export const KIT_CARDS_PATH = "/logCards.json";
 export const KIT_CARDS_VIEW = "cards";
 export const KIT_CARD_FAMILIES = ["draft", "ask", "action", "task", "event", "note", "link"] as const;
 export const KIT_CARD_STATES = ["working", "done", "failed"] as const;
-export const KIT_LEAD_KINDS = ["person", "app", "glyph", "picture", "hint"] as const;
+export const KIT_LEAD_KINDS = ["person", "app", "glyph", "picture", "hint", "date"] as const;
 export const KIT_GLYPHS = ["user", "forward", "system", "error", "setup", "ai", "unknown"] as const;
-export const KIT_PART_KINDS = ["text", "note", "link", "rows", "draft", "answer", "sources", "pictures", "sheet", "divider", "facts", "quote", "table", "people", "days", "chart", "steps", "player", "files"] as const;
+export const KIT_PART_KINDS = ["text", "note", "link", "rows", "draft", "answer", "sources", "pictures", "sheet", "divider", "facts", "quote", "table", "people", "days", "chart", "steps", "player", "files", "poster"] as const;
+export const KIT_PLAYER_LOOKS = ["card", "pill"] as const;
+export const KIT_CHART_SHAPES = ["line", "steps"] as const;
 export const KIT_ATTENDEE_ANSWERS = ["going", "declined", "maybe", "waiting"] as const;
 export const KIT_ITEM_FACES = ["conversation", "thread", "email", "event", "task", "document", "page", "picture", "notice"] as const;
 export const KIT_DOCUMENT_LOOKS = ["notion", "docs", "pdf", "markdown"] as const;
 export const KIT_EVENT_STATUSES = ["cancelled", "tentative"] as const;
 export const KIT_BUTTON_TONES = ["primary", "secondary"] as const;
-export const KIT_CARDS_LIMITS = { cards: 12, parts: 12, rows: 20, pictures: 8, buttons: 6, subtitle: 4, title: 160, line: 240, text: 6000, ask: 2000, url: 2000, kept: 24, turns: 40, sheetRows: 40, sheetColumns: 10, cell: 200, facts: 8, people: 12, days: 7, points: 120, tableRows: 12, tableColumns: 6, files: 8, attendees: 12 } as const;
+export const KIT_CARDS_LIMITS = { cards: 12, parts: 12, rows: 20, pictures: 8, buttons: 6, subtitle: 4, title: 160, line: 240, text: 6000, ask: 2000, url: 2000, kept: 24, turns: 40, sheetRows: 40, sheetColumns: 10, cell: 200, facts: 8, people: 12, days: 7, points: 120, tableRows: 12, tableColumns: 6, files: 8, attendees: 12, axis: 8, covers: 5, apps: 3 } as const;
 export const KIT_CARDS_REFUSALS = ["cardsEmpty", "cardsInvalid"] as const;
 
 export type KitCardFamily = (typeof KIT_CARD_FAMILIES)[number];
@@ -22,13 +24,21 @@ export type KitItemFace = (typeof KIT_ITEM_FACES)[number];
 export type KitDocumentLook = (typeof KIT_DOCUMENT_LOOKS)[number];
 export type KitEventStatus = (typeof KIT_EVENT_STATUSES)[number];
 export type KitAttendeeAnswer = (typeof KIT_ATTENDEE_ANSWERS)[number];
+export type KitPlayerLook = (typeof KIT_PLAYER_LOOKS)[number];
+export type KitChartShape = (typeof KIT_CHART_SHAPES)[number];
+
+export interface KitMark {
+  platform?: string;
+  icon?: string;
+}
 
 export type KitLead =
   | { kind: "person"; name: string; platform?: string; picture?: string; icon?: string }
-  | { kind: "app"; platform: string; icon?: string }
+  | { kind: "app"; platform: string; icon?: string; more?: KitMark[] }
   | { kind: "glyph"; glyph: KitGlyph }
   | { kind: "picture"; src: string }
-  | { kind: "hint"; hint: string };
+  | { kind: "hint"; hint: string }
+  | { kind: "date"; when: number };
 
 export interface KitRow {
   title: string;
@@ -37,15 +47,17 @@ export interface KitRow {
   ask?: string;
   end?: string;
   lead?: KitLead;
+  on?: boolean;
 }
 
-export interface KitFact {
+export interface KitFact extends KitMark {
   label: string;
   value: string;
   was?: string;
+  note?: string;
 }
 
-export interface KitDay {
+export interface KitDay extends KitMark {
   label: string;
   day: string;
   note?: string;
@@ -57,6 +69,7 @@ export interface KitFile {
   type?: string;
   detail?: string;
   url?: string;
+  picture?: string;
 }
 
 export interface KitAttendee {
@@ -67,24 +80,25 @@ export interface KitAttendee {
 }
 
 export type KitPart =
-  | { kind: "text"; markdown: string }
+  | { kind: "text"; markdown: string; lead?: KitLead }
   | { kind: "note"; text: string }
   | { kind: "link"; url: string; label?: string }
-  | { kind: "rows"; heading?: string; rows: KitRow[] }
+  | { kind: "rows"; heading?: string; rows: KitRow[]; inline?: boolean }
   | { kind: "draft"; text: string; to?: string; subject?: string }
   | { kind: "answer"; placeholder?: string; ask?: string }
   | { kind: "sources"; sources: { title: string; url?: string }[] }
-  | { kind: "pictures"; pictures: string[] }
+  | { kind: "pictures"; pictures: string[]; captions?: string[] }
   | { kind: "sheet"; name?: string; cells: string[][] }
   | { kind: "divider" }
   | { kind: "facts"; facts: KitFact[] }
   | { kind: "quote"; text: string; name?: string; platform?: string; picture?: string; icon?: string }
   | { kind: "table"; cells: string[][] }
-  | { kind: "people"; heading?: string; people: { name: string; platform?: string; picture?: string }[] }
+  | { kind: "people"; heading?: string; people: { name: string; platform?: string; picture?: string; missing?: boolean }[] }
   | { kind: "days"; days: KitDay[] }
-  | { kind: "chart"; points: number[]; value?: string; label?: string; change?: string }
-  | { kind: "steps"; label: string; done: number; of: number; detail?: string }
-  | { kind: "player"; title: string; detail?: string; picture?: string; playing?: boolean }
+  | { kind: "chart"; points: number[]; value?: string; label?: string; change?: string; axis?: string[]; period?: string; up?: string; down?: string; shape?: KitChartShape }
+  | { kind: "steps"; label: string; done: number; of: number; detail?: string; heading?: string; picture?: string }
+  | ({ kind: "player"; title: string; detail?: string; picture?: string; playing?: boolean; look?: KitPlayerLook; covers?: string[]; at?: number } & KitMark)
+  | ({ kind: "poster"; src: string; caption?: string; label?: string } & KitMark)
   | { kind: "files"; files: KitFile[] };
 
 export interface KitPerson {
@@ -169,7 +183,10 @@ export const KIT_LEAD_SCHEMA = {
   type: "object",
   description: "The tile at the top left of the card: who or what it is about",
   properties: {
-    kind: { type: "string", enum: [...KIT_LEAD_KINDS], description: "person (a picture with the app's badge), app (the platform's logo), glyph, picture or hint (a few words in a tile)" },
+    kind: { type: "string", enum: [...KIT_LEAD_KINDS], description: "person (a picture with the app's badge), app (the platform's logo), glyph, picture, hint (a few words in a tile) or date (a calendar leaf with the month and day, for anything on a day)" },
+    when: { ...TEXT, description: "date: the day, ISO 8601" },
+    platforms: { type: "array", maxItems: KIT_CARDS_LIMITS.apps, items: TEXT, description: "app: more apps it draws on, stacked behind the first, e.g. [\"google\",\"figma\",\"slack\"]" },
+    icon: { ...TEXT, description: "app: the logo as an https or data URL, for an app log has no logo for" },
     name: { ...TEXT, description: "person: their name or handle; log looks up their picture" },
     platform: { ...TEXT, description: "person or app: the platform, e.g. discord" },
     glyph: { type: "string", enum: [...KIT_GLYPHS], description: "glyph: which one" },
@@ -247,27 +264,41 @@ export const KIT_CARDS_INPUT_SCHEMA = {
             items: {
               type: "object",
               properties: {
-                kind: { type: "string", enum: [...KIT_PART_KINDS], description: "text (markdown), note (one line with a tick), link, rows (a list, each row with a lead: use person leads for a list of people), draft (text the owner can edit), answer (a field for the owner's own words), sources, pictures, sheet (a table as a spreadsheet grid), divider, facts (wells with a label, a value and the old value struck through), quote (someone's words in a well with their face), table (a small table in a well), people (a strip of faces with names), days (a strip of days), chart (a line with its figure), steps (how far along something is), player (a track with play controls) or files (files as rows in a well)" },
+                kind: { type: "string", enum: [...KIT_PART_KINDS], description: "Each part is a block that fits many kinds of data. text (markdown: **bold** the words that matter, the rest reads quieter; [[gmail]] puts an app's logo inline; lead puts a tile at its left, for a one-line card), note (one line with a tick), link, rows (a list; inline: true puts each row on one line, bold title then quiet detail, for 'Flight leaves Thursday'), draft (text the owner can edit), answer (a field for the owner's own words), sources, pictures (square thumbnails, captions optional), sheet (a spreadsheet grid), divider, facts (wells: a label, a big value, the old value struck through, a note under, an app logo), quote (someone's words as a bubble with their face), table (a small table in a well), people (a strip of faces; missing: true for someone not on it yet), days (when things happen across a week: meetings, a delivery, a trip; days that are on show as one span with the last one's note at its end), chart (a figure over a line or steps, dates under it, what came in and went out), steps (how far along anything with stages is: an order, a build, a review; over a picture when given), player (a track: look card or pill), poster (one big picture with a caption over it) or files (files as pills; with a picture each, as previews)" },
                 markdown: { ...TEXT, description: "text: the words" },
-                facts: { type: "array", maxItems: KIT_CARDS_LIMITS.facts, items: { type: "object", properties: { label: TEXT, value: TEXT, was: { ...TEXT, description: "The old value, shown struck through" } }, required: ["label", "value"] }, description: "facts: each well" },
-                people: { type: "array", maxItems: KIT_CARDS_LIMITS.people, items: { type: "object", properties: { name: TEXT, platform: TEXT }, required: ["name"] }, description: "people: each face; log looks up the pictures" },
-                days: { type: "array", maxItems: KIT_CARDS_LIMITS.days, items: { type: "object", properties: { label: { ...TEXT, description: "Mon" }, day: { ...TEXT, description: "14" }, note: TEXT, on: { type: "boolean", description: "The day that matters" } }, required: ["label", "day"] }, description: "days: each day" },
+                lead: KIT_LEAD_SCHEMA,
+                inline: { type: "boolean", description: "rows: each row on one line, the title bold and the detail quiet after it" },
+                facts: { type: "array", maxItems: KIT_CARDS_LIMITS.facts, items: { type: "object", properties: { label: TEXT, value: TEXT, was: { ...TEXT, description: "The old value, shown struck through" }, note: { ...TEXT, description: "A quiet line under the value, e.g. Their email this morning" }, platform: { ...TEXT, description: "The app it is from; its logo sits by the label" }, icon: { ...TEXT, description: "A logo as an https or data URL" } }, required: ["label", "value"] }, description: "facts: each well. One fact fills the card's width; two or more sit side by side" },
+                people: { type: "array", maxItems: KIT_CARDS_LIMITS.people, items: { type: "object", properties: { name: TEXT, platform: TEXT, missing: { type: "boolean", description: "Not on it yet: a + in place of the face and the name in bold" } }, required: ["name"] }, description: "people: each face; log looks up the pictures" },
+                days: { type: "array", maxItems: KIT_CARDS_LIMITS.days, items: { type: "object", properties: { label: { ...TEXT, description: "Mon" }, day: { ...TEXT, description: "14" }, note: { ...TEXT, description: "On the last day that is on: a word at the span's end, e.g. New York" }, on: { type: "boolean", description: "A day that matters; days that are on join into one span" }, platform: { ...TEXT, description: "An app logo marking where the span starts" }, icon: { ...TEXT, description: "A logo as an https or data URL" } }, required: ["label", "day"] }, description: "days: each day" },
                 points: { type: "array", maxItems: KIT_CARDS_LIMITS.points, items: { type: "number" }, description: "chart: the line, oldest first" },
                 value: { ...TEXT, description: "chart: the figure above the line, e.g. $12,480" },
                 change: { ...TEXT, description: "chart: the change beside the figure, e.g. +4.2%" },
+                axis: { type: "array", maxItems: KIT_CARDS_LIMITS.axis, items: TEXT, description: "chart: labels spread under the line, e.g. dates" },
+                period: { ...TEXT, description: "chart: the span it covers, e.g. Last 30 days" },
+                up: { ...TEXT, description: "chart: what came in over the span, shown green with an up arrow" },
+                down: { ...TEXT, description: "chart: what went out, shown red with a down arrow" },
+                shape: { type: "string", enum: [...KIT_CHART_SHAPES], description: "chart: line (default) or steps, for a balance that jumps" },
+                heading: { ...TEXT, description: "rows, people: a heading above them. steps: a word across the top of the panel, e.g. the shop" },
+                look: { type: "string", enum: [...KIT_PLAYER_LOOKS], description: "player: card (covers and controls, default) or pill (one line, tinted from the cover)" },
+                covers: { type: "array", maxItems: KIT_CARDS_LIMITS.covers, items: TEXT, description: "player: the covers either side of the main one" },
+                at: { type: "number", minimum: 0, maximum: 100, description: "player: how far through the track, in percent" },
+                captions: { type: "array", maxItems: KIT_CARDS_LIMITS.pictures, items: TEXT, description: "pictures: a caption on each, in the same order" },
+                caption: { ...TEXT, description: "poster: the words over the bottom of the picture" },
+                icon: { ...TEXT, description: "player, poster: an app logo as an https or data URL" },
                 done: { type: "number", description: "steps: how many are done" },
                 of: { type: "number", description: "steps: how many there are" },
                 detail: { ...TEXT, description: "steps, player: a quiet line under the label or title" },
                 title: { ...TEXT, description: "player: the track or playlist" },
-                picture: { ...TEXT, description: "player: its cover, https or data URL" },
+                picture: { ...TEXT, description: "player: its cover. steps: a picture behind the panel, e.g. a map. https or data URL" },
+                src: { ...TEXT, description: "poster: the picture, https or data URL" },
                 playing: { type: "boolean", description: "player: whether it is playing" },
-                platform: { ...TEXT, description: "quote: the platform they said it on" },
-                files: { type: "array", maxItems: KIT_CARDS_LIMITS.files, items: { type: "object", properties: { name: TEXT, type: { ...TEXT, description: "PDF, DOC, PNG" }, detail: TEXT, url: TEXT }, required: ["name"] }, description: "files: each file" },
+                platform: { ...TEXT, description: "quote: the platform they said it on. player, poster: the app, shown as its logo" },
+                files: { type: "array", maxItems: KIT_CARDS_LIMITS.files, items: { type: "object", properties: { name: TEXT, type: { ...TEXT, description: "PDF, DOC, PNG" }, detail: TEXT, url: TEXT, picture: { ...TEXT, description: "A preview of its first page, https or data URL; files with previews show as tiles" } }, required: ["name"] }, description: "files: each file" },
                 text: { ...TEXT, description: "note: the line. draft: the message. quote: what they said" },
                 url: { ...TEXT, description: "link: where it goes" },
-                label: { ...TEXT, description: "link: what it says. chart: what the figure is. steps: where it stands, e.g. 10 min left" },
-                heading: { ...TEXT, description: "rows: a heading above them" },
-                rows: { type: "array", maxItems: KIT_CARDS_LIMITS.rows, items: { type: "object", properties: { title: TEXT, detail: TEXT, url: TEXT, ask: { ...TEXT, description: "What pressing the row says to you" }, end: { ...TEXT, description: "A word at the row's right, e.g. Going" }, lead: KIT_LEAD_SCHEMA }, required: ["title"] }, description: "rows: each row" },
+                label: { ...TEXT, description: "link: what it says. chart: what the figure is. steps: where it stands, e.g. 10 min left. poster: the app's name on its chip" },
+                rows: { type: "array", maxItems: KIT_CARDS_LIMITS.rows, items: { type: "object", properties: { title: TEXT, detail: TEXT, url: TEXT, ask: { ...TEXT, description: "What pressing the row says to you" }, end: { ...TEXT, description: "At the row's right: a word stays quiet (Going), a figure is bold (-$240), one starting with + shows green" }, on: { type: "boolean", description: "Pick this row out with a tint, e.g. the payment that just landed" }, lead: KIT_LEAD_SCHEMA }, required: ["title"] }, description: "rows: each row" },
                 to: { ...TEXT, description: "draft: who it is to" },
                 subject: { ...TEXT, description: "draft: a subject line" },
                 placeholder: { ...TEXT, description: "answer: the field's hint" },
