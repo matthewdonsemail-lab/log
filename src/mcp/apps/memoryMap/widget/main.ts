@@ -30,7 +30,7 @@ function themed(context: McpUiHostContext | undefined): void {
   applyDocumentTheme(next);
   if (next === theme) return;
   theme = next;
-  if (shown?.page) return showPage(shown.page);
+  if (shown?.page) return showPage(shown.page, shown.still);
   const frame = root.querySelector("iframe");
   if (frame && shown) frame.src = framed(shown);
 }
@@ -44,12 +44,12 @@ function viewOf(answer: ToolAnswer | null | undefined): MapView | null {
   return view && typeof view.url === "string" && typeof view.rev === "string" ? { url: view.url, rev: view.rev, ask: view.ask && typeof view.ask === "object" ? view.ask : {}, still: view.still === true, ...(typeof view.page === "string" ? { page: view.page } : {}) } : null;
 }
 
-function showPage(page: string): void {
-  root.classList.add("logCardsRoot");
+function showPage(page: string, fitted: boolean): void {
+  root.classList.toggle("logCardsRoot", fitted);
   const frame = document.createElement("iframe");
   frame.title = "Cards";
   frame.src = URL.createObjectURL(new Blob([pageWithAsks(page).replace(/data-kit-theme="(light|dark)"/, `data-kit-theme="${theme}"`)], { type: "text/html;charset=utf-8" }));
-  frame.addEventListener("load", () => {
+  if (fitted) frame.addEventListener("load", () => {
     const inside = frame.contentDocument;
     const cards = inside?.querySelector(".logCardsView");
     if (!inside || !cards) return;
@@ -71,7 +71,7 @@ function show(view: MapView | null): void {
   shown = view;
   if (view.page) {
     ready = true;
-    showPage(view.page);
+    showPage(view.page, view.still);
     return;
   }
   ready = false;

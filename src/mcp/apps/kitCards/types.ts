@@ -16,7 +16,7 @@ export const KIT_DOCUMENT_LOOKS = ["notion", "docs", "pdf", "markdown"] as const
 export const KIT_EVENT_STATUSES = ["cancelled", "tentative"] as const;
 export const KIT_BUTTON_TONES = ["primary", "secondary"] as const;
 export const KIT_CARDS_LIMITS = { cards: 12, parts: 12, rows: 20, pictures: 8, buttons: 6, subtitle: 4, title: 160, line: 240, text: 6000, ask: 2000, url: 2000, kept: 24, turns: 40, sheetRows: 40, sheetColumns: 10, cell: 200, facts: 8, people: 12, days: 7, points: 120, tableRows: 12, tableColumns: 6, files: 8, attendees: 12, axis: 8, covers: 5, apps: 3 } as const;
-export const KIT_SNAPSHOT_LIMITS = { width: 1100, height: 900, loadMs: 8000, settleMs: 900, inlineBytes: 600000, pageBytes: 4000000 } as const;
+export const KIT_SNAPSHOT_LIMITS = { width: 1100, height: 900, loadMs: 8000, settleMs: 900, swapMs: 250, mapWidth: 760, mapHeight: 640, mapSettleMs: 3500, inlineBytes: 600000, pageBytes: 4000000 } as const;
 export const KIT_CARDS_REFUSALS = ["cardsEmpty", "cardsInvalid"] as const;
 
 export type KitCardFamily = (typeof KIT_CARD_FAMILIES)[number];
@@ -241,7 +241,7 @@ export const KIT_CARDS_INPUT_SCHEMA = {
     from: {
       type: "array",
       maxItems: KIT_RECIPE_LIMITS.from,
-      description: "Instead of writing cards, name what they are about and log builds them from its own records and the Relate graph: waiting (a chat waiting on the owner's reply: their face, what they sent since the owner last wrote, the rooms you share, and Draft a reply; pass draft to get Send and Discard), person (who they are: their last message, how much you talk and when, what log knows about them, shared rooms and who could introduce you) or promise (each promise or debt log holds, one line each, about the person or words in name).",
+      description: "Instead of writing cards, name what they are about and log builds them from its own records and the Relate graph: waiting (a chat waiting on the owner's reply: their face, what they sent since the owner last wrote, the rooms you share, and Draft a reply; pass draft to get Send and Discard), person (who they are: their last message, how much you talk and when, what log knows about them, shared rooms and who could introduce you) promise (each promise or debt log holds, one line each, about the person or words in name) or find (every memory with all the words in name: notes, facts, promises and pictures, one line each).",
       items: { type: "object", properties: { kind: { type: "string", enum: [...KIT_RECIPE_KINDS] }, name: { ...TEXT, description: "Who it is about, or for promise the words to look for" }, chat: { ...TEXT, description: "waiting, person: the exact conversation id a hook gave; a group chat works for waiting" }, platform: { ...TEXT, description: "One app, e.g. discord" }, account: { ...TEXT, description: "The owner's account the chat is on, as a hook gave it" }, draft: { ...TEXT, description: "waiting: a reply already written, shown for the owner to send" } }, required: ["kind"] },
     },
     title: { ...TEXT, maxLength: KIT_CARDS_LIMITS.title, description: "A line above the cards" },

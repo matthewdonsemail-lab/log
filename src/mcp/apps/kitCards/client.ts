@@ -9,10 +9,10 @@ import type { MemoryMapDeps } from "../memoryMap/client.ts";
 import { KIT_LOOKS } from "../memoryMap/helpers/index.ts";
 import { relateContexts } from "../../../relate/graph/index.ts";
 import { db } from "../../../inbox/store/index.ts";
-import { chatThreadOf, promiseItems } from "../../../memory/map/index.ts";
+import { chatThreadOf, findItems, promiseItems } from "../../../memory/map/index.ts";
 import { placeNameOf } from "../../../storage/platform/helpers/places.ts";
 import { recipeCards } from "./recipes/index.ts";
-import { snapshotCards } from "./helpers/index.ts";
+import { snapshotCards, warmSnapshot } from "./helpers/index.ts";
 import type { KitRecipeDeps } from "./recipes/index.ts";
 import { MEMORY_MAP_KIT_ENV } from "../memoryMap/types.ts";
 import { REPORT_VIEW_META_KEY } from "../report/types.ts";
@@ -33,6 +33,7 @@ export interface KitCardsToolDefinition {
 }
 
 export function kitCardsTool(): KitCardsToolDefinition {
+  if (MEMORY_MAP_DEPS.kit()) warmSnapshot();
   return {
     name: KIT_CARDS_TOOL,
     title: "Cards",
@@ -612,7 +613,7 @@ export const KIT_CARDS_DEPS: KitCardsDeps = {
   thread: MEMORY_MAP_DEPS.thread,
   avatar: MEMORY_MAP_DEPS.avatar,
   snapshot: (url, asks) => snapshotCards(url, asks),
-  recipes: { thread: MEMORY_MAP_DEPS.thread, chat: (ask) => chatThreadOf(db(), ask), promises: (most) => promiseItems(db(), most), relate: (prompt) => relateContexts(prompt), room: (account, room) => roomNameOf(account, room), now: () => Date.now() },
+  recipes: { thread: MEMORY_MAP_DEPS.thread, chat: (ask) => chatThreadOf(db(), ask), promises: (most) => promiseItems(db(), most), find: (words, most) => findItems(db(), words, most), relate: (prompt) => relateContexts(prompt), room: (account, room) => roomNameOf(account, room), now: () => Date.now() },
 };
 
 export function cardLabel(card: KitCard): string {

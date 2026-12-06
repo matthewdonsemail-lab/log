@@ -23,7 +23,8 @@ export function recipeOf(value: unknown): KitRecipe | string {
   if (!given || !kind) return `from.kind must be one of ${KIT_RECIPE_KINDS.join(", ")}`;
   const text = (key: string, most: number = KIT_RECIPE_LIMITS.name): string => (typeof given[key] === "string" ? (given[key] as string).trim().slice(0, most) : "");
   const name = text("name");
-  const chat = kind === "promise" ? "" : text("chat");
+  const chat = kind === "promise" || kind === "find" ? "" : text("chat");
+  if (kind === "find" && !name) return "find needs name: the words to look for";
   if (!name && !chat && kind !== "promise") return `${kind} needs name (who it is about) or chat (the conversation id a hook gave)`;
   const platform = text("platform").toLowerCase();
   const account = text("account");
@@ -155,6 +156,16 @@ export function promiseCards(items: readonly MemoryMapItem[], name: string): Car
   }));
 }
 
+const PLATFORM_OF: Readonly<Record<string, string>> = { x: "twitter", log: "" };
+
+export function findCards(items: readonly MemoryMapItem[]): Card[] {
+  return items.slice(0, KIT_RECIPE_LIMITS.finds).map((item) => {
+    const platform = PLATFORM_OF[item.app.toLowerCase()] ?? item.app.toLowerCase();
+    const lead = item.person ? { kind: "person", name: item.person, ...(platform ? { platform } : {}) } : platform ? { kind: "app", platform } : { kind: "glyph", glyph: "system" };
+    return { id: `find:${item.id}`, family: "note", parts: [{ kind: "text", lead, markdown: `**${item.title}**: ${flat(item.preview)}` }] };
+  });
+}
+
 async function within<T>(work: Promise<T>, ms: number, fallback: T): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
@@ -183,6 +194,12 @@ export async function recipeCards(from: unknown, deps: KitRecipeDeps): Promise<K
     const recipe = recipeOf(value);
     if (typeof recipe === "string") {
       dropped.push({ path, why: recipe });
+      continue;
+    }
+    if (recipe.kind === "find") {
+      const found = findCards(deps.find(recipe.name, KIT_RECIPE_LIMITS.findRead));
+      if (!found.length) dropped.push({ path, why: `log holds no memory with "${recipe.name}"` });
+      cards.push(...found);
       continue;
     }
     if (recipe.kind === "promise") {

@@ -239,10 +239,11 @@ export function noteItems(handle: Database): MemoryMapItem[] {
     .map((article) => ({ id: `note:${article.key}`, kind: 'note' as const, title: cut(article.title || article.key, MEMORY_MAP_LIMITS.title), preview: cut(article.body, MEMORY_MAP_LIMITS.preview), body: cut(article.body, MEMORY_MAP_LIMITS.body), at: article.syncedAt || null, topic: NOTE_TOPICS[article.kind] ?? 'Notes', app: MEMORY_MAP_OWN_APP, person: null, ring: null, source: article.source || article.key, mine: false, lines: [], avatar: null }))
 }
 
-export function factItems(handle: Database, most: number, slots: readonly string[] | null = null, withLines: boolean = true): MemoryMapItem[] {
+export function factItems(handle: Database, most: number, slots: readonly string[] | null = null, withLines: boolean = true, words: readonly string[] = []): MemoryMapItem[] {
   if (!tableExists(handle, 'personFacts') || !tableExists(handle, 'identityProfiles')) return []
   const onlySlots = slots?.length ? ` AND f.slot IN (${slots.map(() => '?').join(', ')})` : ''
-  const rows = handle.prepare(`SELECT f.factId AS factId, f.platform AS platform, f.slot AS slot, f.text AS text, f.quote AS quote, f.sourceMessageKeys AS sourceMessageKeys, f.validFrom AS validFrom, p.name AS personName, i.handle AS handle, i.displayName AS displayName, r.ring AS ring, a.avatarHash AS avatarHash FROM personFacts f LEFT JOIN persons p ON p.personId = f.personId LEFT JOIN identities i ON i.platform = f.platform AND i.userId = f.userId LEFT JOIN networkRings r ON r.platform = f.platform AND r.userId = f.userId LEFT JOIN identityProfiles a ON a.platform = f.platform AND a.userId = f.userId WHERE f.closedAt IS NULL${onlySlots} ORDER BY f.validFrom DESC LIMIT ?`).all(...(slots?.length ? slots : []), most) as FactLine[]
+  const onlyWords = words.map(() => " AND lower(coalesce(f.text, '') || ' ' || coalesce(f.quote, '') || ' ' || coalesce(p.name, '') || ' ' || coalesce(i.handle, '') || ' ' || coalesce(i.displayName, '')) LIKE ?").join('')
+  const rows = handle.prepare(`SELECT f.factId AS factId, f.platform AS platform, f.slot AS slot, f.text AS text, f.quote AS quote, f.sourceMessageKeys AS sourceMessageKeys, f.validFrom AS validFrom, p.name AS personName, i.handle AS handle, i.displayName AS displayName, r.ring AS ring, a.avatarHash AS avatarHash FROM personFacts f LEFT JOIN persons p ON p.personId = f.personId LEFT JOIN identities i ON i.platform = f.platform AND i.userId = f.userId LEFT JOIN networkRings r ON r.platform = f.platform AND r.userId = f.userId LEFT JOIN identityProfiles a ON a.platform = f.platform AND a.userId = f.userId WHERE f.closedAt IS NULL${onlySlots}${onlyWords} ORDER BY f.validFrom DESC LIMIT ?`).all(...(slots?.length ? slots : []), ...words.map((word) => `%${word.replace(/[%_]/g, '')}%`), most) as FactLine[]
   return rows.map((row) => {
     const spot = spotOf(handle, firstKey(row.sourceMessageKeys))
     const app = appOf(row.platform)
@@ -266,6 +267,18 @@ export function mediaItems(handle: Database, most: number): MemoryMapItem[] {
     const where = roomName ? `in ${roomName}` : person ? `in your chat with ${person}` : `on ${app}`
     const at = row.createdAt || row.describedAt
     return { id: `media:${row.id}`, kind: 'media' as const, title: cut(`${word} ${where}`, MEMORY_MAP_LIMITS.title), preview: cut(said(row.description), MEMORY_MAP_LIMITS.preview), body: cut(said(row.description), MEMORY_MAP_LIMITS.body), at, topic: MEDIA_TOPICS[row.kind] ?? 'Files', app, person, ring: null, source: placeOf(person, roomName, app), mine: false, lines: linesAround(handle, row.chatId, at ? Date.parse(at) : null, room), avatar: null }
+  })
+}
+
+export function findItems(handle: Database, words: string, most: number): MemoryMapItem[] {
+  const wanted = nameKey(words).split(/\s+/).filter(Boolean)
+  if (!wanted.length) return []
+  const hated = hatedNow(handle)
+  const all = [...factItems(handle, most, null, false, wanted), ...noteItems(handle), ...mediaItems(handle, most)]
+  return all.filter((item) => {
+    if (item.person && hated.has(nameKey(item.person))) return false
+    const text = `${item.title} ${item.preview} ${item.body} ${item.person ?? ''} ${item.source}`.toLowerCase()
+    return wanted.every((word) => text.includes(word))
   })
 }
 

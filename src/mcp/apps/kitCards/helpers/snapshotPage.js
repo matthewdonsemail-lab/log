@@ -36,7 +36,7 @@
         }
       };
       const css = [];
-      for (const sheet of [...document.styleSheets]) {
+      for (const sheet of given.skipCss ? [] : [...document.styleSheets]) {
         let rules = [];
         try {
           rules = [...sheet.cssRules];
@@ -60,5 +60,6 @@
       const root = document.documentElement;
       const attributes = [...root.attributes].map((each) => `${each.name}="${each.value.replace(/"/g, "&quot;")}"`).join(" ");
       const view = document.querySelector(".logCardsView")?.outerHTML ?? "";
-      return `<!doctype html><html ${attributes}><head><meta charset="utf-8"><style>${css.join("\n")}</style><style>html.kitFrame,html.kitFrame body{height:auto!important;overflow:visible!important;background:transparent!important;margin:0}html.kitFrame #kit.frameHost{height:auto!important;width:auto!important}html.kitFrame .logCardsView{position:static!important;overflow:visible!important;display:flex!important;flex-direction:column!important;align-items:flex-start!important;justify-content:flex-start!important;padding:2px 2px 6px!important;gap:10px!important}html.kitFrame .logCardsTitle{display:none!important}</style></head><body><div id="kit" class="frameHost logCards"><div class="frameInner">${view}</div></div></body></html>`;
+      const kit = document.getElementById("kit");
+      return JSON.stringify({ attributes, css: given.skipCss ? null : css.join(String.fromCharCode(10)), view, kit: kit ? kit.innerHTML : "", kitClass: kit ? kit.className : "" });
 })

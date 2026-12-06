@@ -1,4 +1,5 @@
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
+import { snapshotMap } from "../kitCards/helpers/snapshot.ts";
 import { fileURLToPath } from "node:url";
 import { db } from "../../../inbox/store/index.ts";
 import { kitMapOf, kitThreadOf } from "../../../memory/map/helpers/kitShape.ts";
@@ -133,7 +134,7 @@ function runPersonThread(person: string, platform: string | null, ui: boolean, d
   return { content: [{ type: "text", text: `${threadText(thread)}\nThe chat is shown to the person as a thread with suggestions to pick. Say what stands out in a sentence or two; send nothing to ${thread.person} unless the owner asks.` }], structuredContent: { ...summary, drawn: true }, _meta: { [REPORT_VIEW_META_KEY]: view } };
 }
 
-export function runMemoryMap(input: unknown, ui: boolean, deps: MemoryMapDeps = MEMORY_MAP_DEPS): CallToolResult {
+export async function runMemoryMap(input: unknown, ui: boolean, deps: MemoryMapDeps = MEMORY_MAP_DEPS): Promise<CallToolResult> {
   const given = (input ?? {}) as Record<string, unknown>;
   const person = line(given.person, MEMORY_MAP_LIMITS.person);
   if (person) return runPersonThread(person, line(given.platform, MEMORY_MAP_LIMITS.person), ui, deps);
@@ -141,7 +142,7 @@ export function runMemoryMap(input: unknown, ui: boolean, deps: MemoryMapDeps = 
   const limit = typeof given.limit === "number" && Number.isFinite(given.limit) ? given.limit : null;
   const find = line(given.find, MEMORY_MAP_LIMITS.query);
   const query = find ? null : line(given.query, MEMORY_MAP_LIMITS.query);
-  const map = deps.read({ query, limit });
+  const map = deps.read({ query, limit: find && !limit ? MEMORY_MAP_LIMITS.maxItems : limit });
   const found = find ? deps.read({ query: find, limit }) : null;
   const summary = { ...memoryMapSummary(map, grouping), ...(find && found ? { find, found: memoryMapSummary(found, grouping) } : {}) };
   const dist = ui ? deps.kit() : null;
@@ -149,7 +150,9 @@ export function runMemoryMap(input: unknown, ui: boolean, deps: MemoryMapDeps = 
   mapAsk = { query, limit };
   kept = { key: `${query ?? ""}|${limit ?? ""}`, at: Date.now(), map: kitMapOf(map, KIT_LOOKS) };
   const origin = deps.serve(dist, feedOf(deps));
-  const view: MemoryMapView = { url: kitMapUrl(origin, map.rev, find), rev: find ? `${map.rev}:find:${find}` : map.rev, ask: { ...(find ? { find } : {}), ...(query ? { query } : {}), ...(limit ? { limit } : {}) } };
+  const url = kitMapUrl(origin, map.rev, find);
+  const page = await snapshotMap(`${url}&theme=light`);
+  const view: MemoryMapView = { url, rev: find ? `${map.rev}:find:${find}` : map.rev, ask: { ...(find ? { find } : {}), ...(query ? { query } : {}), ...(limit ? { limit } : {}) }, ...(page ? { page } : {}) };
   const said = find && found ? `The memory map is shown to the person with the ${found.counts.shown} ${found.counts.shown === 1 ? "memory" : "memories"} that match "${find}" gathered together and the rest dimmed. Say what they have in common in a sentence or two.` : map.counts.shown ? `The memory map is shown to the person with ${map.counts.shown} of ${map.counts.total} memories. Say what stands out in a sentence or two, not the counts again.` : "The memory map is shown, and it is empty: log holds no notes, facts or described pictures yet.";
   return { content: [{ type: "text", text: said }], structuredContent: { ...summary, drawn: true }, _meta: { [REPORT_VIEW_META_KEY]: view } };
 }
