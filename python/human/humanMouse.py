@@ -368,9 +368,10 @@ class MouseBase:
 
 
 class HumanMouse(MouseBase):
-    def __init__(self, page: Any, log, busy: Callable[[], bool] = lambda: False) -> None:
+    def __init__(self, page: Any, log, busy: Callable[[], bool] = lambda: False, away: Callable[[], bool] = lambda: False) -> None:
         super().__init__(page, log)
         self.busy = busy
+        self.away = away
         self.lock = asyncio.Lock()
         self.preempt = False
         self._navigating = False
@@ -475,7 +476,7 @@ class HumanMouse(MouseBase):
             await self._emit(vp["width"] * 0.5, vp["height"] * 0.45)
         while not self._stop:
             try:
-                if self.navigating or self.lock.locked():
+                if self.navigating or self.lock.locked() or self.away():
                     await asyncio.sleep(0.1)
                     continue
                 if self.busy() and time.monotonic() - self.nav_at < NAV_LOAD_HOLD:
