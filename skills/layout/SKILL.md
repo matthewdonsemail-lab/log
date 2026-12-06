@@ -34,6 +34,7 @@ from browser import proxyGate
 
 ## A new platform
 
+- Step 1 is the platform's internal API, not a browser: `log new platform <name>` (without `--library`) searches GitHub for the closest clients of it and lists them. Read their code for the real internal endpoint names, vendor the closest into `vendor/<folder>`, switch its HTTP to curl_cffi (as `vendor/twikit` and `check:twikitTransport` do), then run it again with `--library vendor/<folder>`.
 - `log new platform <name> --apply` (MCP `newPlatform`) writes and wires the server side: session, command, MCP tool, engine, routes and docs.
 - It also makes the console pieces itself: the Connections card, the logo (from `simple-icons` when it has one, through `brandIconOf` in `site/apps/web/src/lib/brandIcons.ts`), the Events and Platforms logo, and a starter preview of the session check (`sessionCheckDemo` in `PLATFORM_DEMOS`). As the platform gains actions, show them in its preview.
 - Anything it couldn't make is listed under `!!! <Label> IS NOT FINISHED`. Make every one in the same pass:

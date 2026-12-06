@@ -513,8 +513,8 @@ export type SessionCheckLook = { label: string; site: string; color: string; bra
 
 function SessionCheckDemo({ label, site, color, brand }: SessionCheckLook) {
   const checks = [
-    { label: `Open ${site} with the saved session`, tag: 'signed in' },
-    { label: 'Keep the sign-in cookies for next time', tag: 'session kept' },
+    { label: `Load ${label}'s saved sign-in cookies`, tag: 'saved session' },
+    { label: `Call ${site}'s own API with them, no browser`, tag: 'direct API' },
     { label: `${label} answered: still signed in`, tag: 'checked' },
   ]
   return (
