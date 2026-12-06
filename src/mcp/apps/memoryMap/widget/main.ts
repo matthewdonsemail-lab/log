@@ -1,13 +1,14 @@
 import { App as HostApp, applyDocumentTheme } from "@modelcontextprotocol/ext-apps";
 import type { McpUiHostContext } from "@modelcontextprotocol/ext-apps";
-import { MEMORY_MAP_ASK_MAX, MEMORY_MAP_ASK_MESSAGE, MEMORY_MAP_DATA_ID, MEMORY_MAP_READY_MESSAGE, MEMORY_MAP_READY_MS, MEMORY_MAP_REFRESH_MS, MEMORY_MAP_TOOL } from "../types.ts";
+import { MEMORY_MAP_ASK_MAX, MEMORY_MAP_ASK_MESSAGE, MEMORY_MAP_DATA_ID, MEMORY_MAP_KIT_PARTS, MEMORY_MAP_READY_MESSAGE, MEMORY_MAP_READY_MS, MEMORY_MAP_REFRESH_MS, MEMORY_MAP_TOOL } from "../types.ts";
 
 interface MapView {
   url: string;
   rev: string;
   ask: Record<string, unknown>;
   still: boolean;
-  page?: string;
+  search?: string;
+  data?: Record<string, unknown>;
 }
 
 interface ToolAnswer {
@@ -16,6 +17,8 @@ interface ToolAnswer {
 
 const VIEW_KEY = "log/view";
 const EMPTY_WORDS = "The map can't be drawn on this computer yet. Its regions are in the chat as text.";
+const FIT_POLL_MS = 60;
+const FIT_TRIES = 200;
 
 const root = document.getElementById("root") as HTMLElement;
 const app = new HostApp({ name: "log memory map", version: "1.0.0" });
@@ -24,38 +27,75 @@ let ready = false;
 let theme: "light" | "dark" = "light";
 
 const framed = (view: MapView): string => `${view.url}&theme=${theme}`;
+const partOf = (id: string): string => document.getElementById(id)?.textContent ?? "";
+const kitHere = (): boolean => Boolean(partOf(MEMORY_MAP_KIT_PARTS.kit));
+const live = (view: MapView): boolean => Boolean(view.search && view.data && kitHere());
 
 function themed(context: McpUiHostContext | undefined): void {
   const next = context?.theme === "dark" ? "dark" : context?.theme === "light" ? "light" : theme;
   applyDocumentTheme(next);
   if (next === theme) return;
   theme = next;
-  if (shown?.page) return showPage(shown.page, shown.still);
+  if (!shown) return;
+  if (live(shown)) return showLive(shown);
   const frame = root.querySelector("iframe");
-  if (frame && shown) frame.src = framed(shown);
+  if (frame) frame.src = framed(shown);
 }
-
-const ASK_SCRIPT = `<script>document.addEventListener("click",function(e){var t=e.target&&e.target.closest&&e.target.closest("[logAsk]");if(t){parent.postMessage({${MEMORY_MAP_ASK_MESSAGE}:t.getAttribute("logAsk")},"*");t.setAttribute("logChosen","");}});</script>`;
-
-const pageWithAsks = (page: string): string => page.replace("</body>", `${ASK_SCRIPT}</body>`);
 
 function viewOf(answer: ToolAnswer | null | undefined): MapView | null {
   const view = answer?._meta?.[VIEW_KEY] as Partial<MapView> | undefined;
-  return view && typeof view.url === "string" && typeof view.rev === "string" ? { url: view.url, rev: view.rev, ask: view.ask && typeof view.ask === "object" ? view.ask : {}, still: view.still === true, ...(typeof view.page === "string" ? { page: view.page } : {}) } : null;
+  if (!view || typeof view.url !== "string" || typeof view.rev !== "string") return null;
+  return { url: view.url, rev: view.rev, ask: view.ask && typeof view.ask === "object" ? view.ask : {}, still: view.still === true, ...(typeof view.search === "string" ? { search: view.search } : {}), ...(view.data && typeof view.data === "object" ? { data: view.data } : {}) };
 }
 
-function showPage(page: string, fitted: boolean): void {
-  root.classList.toggle("logCardsRoot", fitted);
-  const frame = document.createElement("iframe");
-  frame.title = "Cards";
-  frame.src = URL.createObjectURL(new Blob([pageWithAsks(page).replace(/data-kit-theme="(light|dark)"/, `data-kit-theme="${theme}"`)], { type: "text/html;charset=utf-8" }));
-  if (fitted) frame.addEventListener("load", () => {
+const json = (value: unknown): string => JSON.stringify(value).replace(/</g, "\\u003c");
+
+const KIT_ONLY = "html,body{margin:0;background:transparent}body>:not(#kit):not(script){display:none!important}";
+const CARDS_FIT = "#kit.frameHost{height:auto!important;width:auto!important}.logCardsView{position:static!important;overflow:visible!important;display:flex!important;flex-direction:column!important;align-items:flex-start!important;justify-content:flex-start!important;padding:2px 2px 6px!important;gap:10px!important}.logCardsTitle{display:none!important}html,body{height:auto!important;overflow:visible!important}";
+
+function prelude(view: MapView): string {
+  return `(function(){
+try{window.localStorage.length}catch(e){var m=new Map();Object.defineProperty(window,"localStorage",{configurable:true,value:{getItem:function(k){return m.has(k)?m.get(k):null},setItem:function(k,v){m.set(k,String(v))},removeItem:function(k){m.delete(k)},clear:function(){m.clear()},key:function(i){return Array.from(m.keys())[i]||null},get length(){return m.size}}})}
+try{localStorage.setItem("kitTheme",${json(theme)})}catch(e){}
+var fn=function(){return Promise.resolve(undefined)};var make=function(){return new Proxy(fn,{get:function(t,k){return k==="then"?undefined:(k===Symbol.toPrimitive?function(){return ""}:make())},apply:function(){return Promise.resolve(undefined)}})};window.api=make();window.electron=make();
+globalThis.__kitSearch=${json(`${view.search}&theme=${theme}`)};
+globalThis.__logData=${json(view.data)};
+globalThis.__kitAsset=function(){return "data:,"};
+globalThis.__kitReady=new Promise(function(done){globalThis.__kitRegistered=done});
+globalThis.__kitImport=async function(url){await globalThis.__kitReady;var name=String(url).split("/").pop().split("?")[0];var found=globalThis.__kitModules[name];if(found)return found;throw new Error("notInKit "+name)};
+globalThis.__logAsk=function(text){parent.postMessage({${MEMORY_MAP_ASK_MESSAGE}:text},"*")};
+})();`;
+}
+
+function kitPage(view: MapView): string {
+  return `<!doctype html><html data-kit-theme="${theme}"><head><meta charset="utf-8"><style>${partOf(MEMORY_MAP_KIT_PARTS.css)}</style><style>${KIT_ONLY}${view.still ? CARDS_FIT : ""}</style></head><body><div id="root"></div><div id="kit"></div><script>${prelude(view)}</script><script type="module">${partOf(MEMORY_MAP_KIT_PARTS.modules)}</script><script type="module">${partOf(MEMORY_MAP_KIT_PARTS.kit)}</script></body></html>`;
+}
+
+function fitCards(frame: HTMLIFrameElement): void {
+  let tries = 0;
+  const tick = setInterval(() => {
+    tries += 1;
     const inside = frame.contentDocument;
-    const cards = inside?.querySelector(".logCardsView");
-    if (!inside || !cards) return;
-    frame.style.inlineSize = `${Math.ceil(cards.scrollWidth) + 4}px`;
-    frame.style.blockSize = `${Math.ceil(inside.documentElement.scrollHeight)}px`;
-  });
+    const cards = inside?.querySelector(".logCardsView .logCard") ? inside.querySelector(".logCardsView") : null;
+    if (inside && cards) {
+      clearInterval(tick);
+      const size = (): void => {
+        frame.style.inlineSize = `${Math.ceil(cards.scrollWidth) + 4}px`;
+        frame.style.blockSize = `${Math.ceil(inside.documentElement.scrollHeight)}px`;
+      };
+      size();
+      new ResizeObserver(size).observe(cards);
+    } else if (tries > FIT_TRIES || !frame.isConnected) clearInterval(tick);
+  }, FIT_POLL_MS);
+}
+
+function showLive(view: MapView): void {
+  ready = true;
+  root.classList.toggle("logCardsRoot", view.still);
+  const frame = document.createElement("iframe");
+  frame.title = view.still ? "Cards" : "Memory map";
+  frame.src = URL.createObjectURL(new Blob([kitPage(view)], { type: "text/html;charset=utf-8" }));
+  if (view.still) fitCards(frame);
   root.replaceChildren(frame);
 }
 
@@ -69,11 +109,7 @@ function show(view: MapView | null): void {
   }
   if (shown?.rev === view.rev) return;
   shown = view;
-  if (view.page) {
-    ready = true;
-    showPage(view.page, view.still);
-    return;
-  }
+  if (live(view)) return showLive(view);
   ready = false;
   const status = document.createElement("p");
   status.className = "logStatus";
@@ -96,7 +132,7 @@ async function refresh(): Promise<void> {
 
 function asked(event: MessageEvent): void {
   const frame = root.querySelector("iframe");
-  if (!frame || !shown || event.source !== frame.contentWindow || (!shown.page && event.origin !== new URL(shown.url).origin)) return;
+  if (!frame || !shown || event.source !== frame.contentWindow || (!live(shown) && event.origin !== new URL(shown.url).origin)) return;
   if ((event.data as Record<string, unknown> | null)?.[MEMORY_MAP_READY_MESSAGE] === true) {
     ready = true;
     root.querySelector(".logStatus")?.remove();

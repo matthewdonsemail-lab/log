@@ -1,5 +1,4 @@
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
-import { snapshotMap } from "../kitCards/helpers/snapshot.ts";
 import { fileURLToPath } from "node:url";
 import { db } from "../../../inbox/store/index.ts";
 import { kitMapOf, kitThreadOf } from "../../../memory/map/helpers/kitShape.ts";
@@ -13,9 +12,9 @@ import type { AppCsp } from "../meta.ts";
 import { appResourceMeta } from "../meta.ts";
 import { REPORT_VIEW_META_KEY } from "../report/types.ts";
 import { readBlobBytes } from "../../../storage/platform/index.ts";
-import { KIT_LOOKS, kitDist, kitMapUrl, kitOrigin, kitThreadUrl, serveKit } from "./helpers/index.ts";
+import { KIT_LOOKS, kitDist, kitMapUrl, kitOrigin, kitThreadUrl, serveKit, withPicturesInline } from "./helpers/index.ts";
 import type { KitFeed } from "./helpers/index.ts";
-import { MEMORY_MAP_DESCRIPTION, MEMORY_MAP_KEEP_MS, MEMORY_MAP_KIT_ENV, MEMORY_MAP_OUTPUT_SCHEMA, MEMORY_MAP_TOOL, MEMORY_MAP_URI } from "./types.ts";
+import { MEMORY_MAP_DESCRIPTION, MEMORY_MAP_KEEP_MS, MEMORY_MAP_WARM_MS, MEMORY_MAP_KIT_ENV, MEMORY_MAP_OUTPUT_SCHEMA, MEMORY_MAP_TOOL, MEMORY_MAP_URI } from "./types.ts";
 
 export interface MemoryMapServer {
   memoryMapHtml: () => Promise<string>;
@@ -57,7 +56,21 @@ export const MEMORY_MAP_DEPS: MemoryMapDeps = { read: (ask) => memoryMapOf(db(),
 
 export const memoryMapCsp = (): AppCsp => ({ connectDomains: [kitOrigin()], resourceDomains: [kitOrigin()], frameDomains: [kitOrigin()] });
 
+let warmed = false;
+
+export function warmMemoryMap(deps: MemoryMapDeps = MEMORY_MAP_DEPS): void {
+  if (warmed || !deps.kit()) return;
+  warmed = true;
+  setTimeout(() => {
+    try {
+      deps.read({ query: null, limit: MEMORY_MAP_LIMITS.maxItems });
+    } catch {}
+    void loadMemoryMapServer().then((server) => server.memoryMapHtml()).catch(() => {});
+  }, MEMORY_MAP_WARM_MS);
+}
+
 export function memoryMapTool(): MemoryMapToolDefinition {
+  warmMemoryMap();
   return {
     name: MEMORY_MAP_TOOL,
     title: "Memory map",
@@ -151,8 +164,7 @@ export async function runMemoryMap(input: unknown, ui: boolean, deps: MemoryMapD
   kept = { key: `${query ?? ""}|${limit ?? ""}`, at: Date.now(), map: kitMapOf(map, KIT_LOOKS) };
   const origin = deps.serve(dist, feedOf(deps));
   const url = kitMapUrl(origin, map.rev, find);
-  const page = await snapshotMap(`${url}&theme=light`);
-  const view: MemoryMapView = { url, rev: find ? `${map.rev}:find:${find}` : map.rev, ask: { ...(find ? { find } : {}), ...(query ? { query } : {}), ...(limit ? { limit } : {}) }, ...(page ? { page } : {}) };
+  const view: MemoryMapView = { url, rev: find ? `${map.rev}:find:${find}` : map.rev, ask: { ...(find ? { find } : {}), ...(query ? { query } : {}), ...(limit ? { limit } : {}) }, search: new URL(url).search, data: { map: withPicturesInline(kept.map, deps.avatar) } };
   const said = find && found ? `The memory map is shown to the person with the ${found.counts.shown} ${found.counts.shown === 1 ? "memory" : "memories"} that match "${find}" gathered together and the rest dimmed. Say what they have in common in a sentence or two.` : map.counts.shown ? `The memory map is shown to the person with ${map.counts.shown} of ${map.counts.total} memories. Say what stands out in a sentence or two, not the counts again.` : "The memory map is shown, and it is empty: log holds no notes, facts or described pictures yet.";
   return { content: [{ type: "text", text: said }], structuredContent: { ...summary, drawn: true }, _meta: { [REPORT_VIEW_META_KEY]: view } };
 }

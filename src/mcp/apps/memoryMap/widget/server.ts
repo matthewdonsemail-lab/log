@@ -1,5 +1,6 @@
 import { fileURLToPath } from "node:url";
-import { MEMORY_MAP_DATA_ID } from "../types.ts";
+import { kitWidgetFiles } from "../helpers/kitWidget.ts";
+import { MEMORY_MAP_DATA_ID, MEMORY_MAP_KIT_PARTS } from "../types.ts";
 import { memoryMapCss } from "./style.ts";
 
 const ENTRY = fileURLToPath(new URL("./main.ts", import.meta.url));
@@ -21,7 +22,14 @@ export async function memoryMapScript(): Promise<string> {
 export function memoryMapPage(code: string, baked?: unknown): string {
   const safe = code.replace(/<\/script/gi, "<\\/script");
   const data = baked ? `<script type="application/json" id="${MEMORY_MAP_DATA_ID}">${JSON.stringify(baked).replace(/</g, "\\u003c")}</script>` : "";
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>log memory map</title><style>${memoryMapCss()}</style>${data}</head><body><div id="root"></div><script type="module">${safe}</script></body></html>`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>log memory map</title><style>${memoryMapCss()}</style>${data}</head><body><div id="root"></div>${kitParts()}<script type="module">${safe}</script></body></html>`;
+}
+
+function kitParts(): string {
+  const kit = kitWidgetFiles();
+  if (!kit) return "";
+  const part = (id: string, text: string): string => `<script type="text/plain" id="${id}">${text.replace(/<\/script/gi, "<\\/script")}</script>`;
+  return part(MEMORY_MAP_KIT_PARTS.css, kit.css) + part(MEMORY_MAP_KIT_PARTS.modules, kit.modules) + part(MEMORY_MAP_KIT_PARTS.kit, kit.kit);
 }
 
 let page: Promise<string> | null = null;

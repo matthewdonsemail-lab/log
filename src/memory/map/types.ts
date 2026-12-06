@@ -4,7 +4,7 @@ export type MemoryMapGrouping = (typeof MEMORY_MAP_GROUPINGS)[number]
 export const MEMORY_MAP_KINDS = ['note', 'fact', 'media'] as const
 export type MemoryMapKind = (typeof MEMORY_MAP_KINDS)[number]
 
-export const MEMORY_MAP_LIMITS = { items: 1200, maxItems: 3000, title: 80, preview: 140, body: 420, query: 120, regions: 60, linesBefore: 5, linesAfter: 2, line: 240, person: 80, threadLines: 80, threadLine: 1200, threadFacts: 2, threadMatches: 12 } as const
+export const MEMORY_MAP_LIMITS = { items: 1200, maxItems: 3000, title: 80, preview: 140, body: 420, query: 120, regions: 60, linesBefore: 5, linesAfter: 2, line: 240, person: 80, threadLines: 80, threadLine: 1200, threadFacts: 2, threadMatches: 12, builtFacts: 20000 } as const
 
 export const MEMORY_MAP_GROUPING_WORDS: Readonly<Record<MemoryMapGrouping, string>> = { topics: 'Topics', time: 'Time', apps: 'Apps', people: 'People' }
 

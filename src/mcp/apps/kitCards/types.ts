@@ -16,7 +16,6 @@ export const KIT_DOCUMENT_LOOKS = ["notion", "docs", "pdf", "markdown"] as const
 export const KIT_EVENT_STATUSES = ["cancelled", "tentative"] as const;
 export const KIT_BUTTON_TONES = ["primary", "secondary"] as const;
 export const KIT_CARDS_LIMITS = { cards: 12, parts: 12, rows: 20, pictures: 8, buttons: 6, subtitle: 4, title: 160, line: 240, text: 6000, ask: 2000, url: 2000, kept: 24, turns: 40, sheetRows: 40, sheetColumns: 10, cell: 200, facts: 8, people: 12, days: 7, points: 120, tableRows: 12, tableColumns: 6, files: 8, attendees: 12, axis: 8, covers: 5, apps: 3 } as const;
-export const KIT_SNAPSHOT_LIMITS = { width: 1100, height: 900, loadMs: 8000, settleMs: 900, swapMs: 250, mapWidth: 760, mapHeight: 640, mapSettleMs: 3500, inlineBytes: 600000, pageBytes: 4000000 } as const;
 export const KIT_CARDS_REFUSALS = ["cardsEmpty", "cardsInvalid"] as const;
 
 export type KitCardFamily = (typeof KIT_CARD_FAMILIES)[number];

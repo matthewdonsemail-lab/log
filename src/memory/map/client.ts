@@ -245,14 +245,26 @@ export function factItems(handle: Database, most: number, slots: readonly string
   const onlyWords = words.map(() => " AND lower(coalesce(f.text, '') || ' ' || coalesce(f.quote, '') || ' ' || coalesce(p.name, '') || ' ' || coalesce(i.handle, '') || ' ' || coalesce(i.displayName, '')) LIKE ?").join('')
   const rows = handle.prepare(`SELECT f.factId AS factId, f.platform AS platform, f.slot AS slot, f.text AS text, f.quote AS quote, f.sourceMessageKeys AS sourceMessageKeys, f.validFrom AS validFrom, p.name AS personName, i.handle AS handle, i.displayName AS displayName, r.ring AS ring, a.avatarHash AS avatarHash FROM personFacts f LEFT JOIN persons p ON p.personId = f.personId LEFT JOIN identities i ON i.platform = f.platform AND i.userId = f.userId LEFT JOIN networkRings r ON r.platform = f.platform AND r.userId = f.userId LEFT JOIN identityProfiles a ON a.platform = f.platform AND a.userId = f.userId WHERE f.closedAt IS NULL${onlySlots}${onlyWords} ORDER BY f.validFrom DESC LIMIT ?`).all(...(slots?.length ? slots : []), ...words.map((word) => `%${word.replace(/[%_]/g, '')}%`), most) as FactLine[]
   return rows.map((row) => {
-    const spot = spotOf(handle, firstKey(row.sourceMessageKeys))
-    const app = appOf(row.platform)
-    const person = row.personName || row.displayName || row.handle?.replace(/^@/, '') || (spot?.kind === 'dm' ? spot.name : null) || null
-    const titled = person ? FACT_TITLES[row.slot] : undefined
-    const roomName = spot ? roomNameOf(handle, spot.kind, spot.name, spot) : null
-    const title = person && titled ? `${titled(person)}${roomName ? ` in ${roomName}` : ''}` : row.text
-    return { id: `fact:${row.factId}`, kind: 'fact' as const, title: cut(title, MEMORY_MAP_LIMITS.title), preview: cut(namedIn(handle, spot, row.quote || row.text), MEMORY_MAP_LIMITS.preview), body: cut(row.quote ? `${row.text} They said: "${row.quote}"` : row.text, MEMORY_MAP_LIMITS.body), at: row.validFrom || null, topic: FACT_TOPICS[row.slot] ?? 'Facts', app, person, ring: row.ring, source: placeOf(person, roomName, app), mine: OWNER_SLOTS.has(row.slot), lines: withLines ? linesAround(handle, spot?.chatId ?? null, spot?.sentAtMs ?? null, spot) : [], avatar: row.avatarHash }
+    const key = `${row.factId}:${withLines ? 1 : 0}:${row.validFrom ?? ''}`
+    const known = builtFacts.get(key)
+    if (known) return known
+    const built = factItem(handle, row, withLines)
+    if (builtFacts.size >= MEMORY_MAP_LIMITS.builtFacts) builtFacts.delete(builtFacts.keys().next().value as string)
+    builtFacts.set(key, built)
+    return built
   })
+}
+
+const builtFacts = new Map<string, MemoryMapItem>()
+
+function factItem(handle: Database, row: FactLine, withLines: boolean): MemoryMapItem {
+  const spot = spotOf(handle, firstKey(row.sourceMessageKeys))
+  const app = appOf(row.platform)
+  const person = row.personName || row.displayName || row.handle?.replace(/^@/, '') || (spot?.kind === 'dm' ? spot.name : null) || null
+  const titled = person ? FACT_TITLES[row.slot] : undefined
+  const roomName = spot ? roomNameOf(handle, spot.kind, spot.name, spot) : null
+  const title = person && titled ? `${titled(person)}${roomName ? ` in ${roomName}` : ''}` : row.text
+  return { id: `fact:${row.factId}`, kind: 'fact' as const, title: cut(title, MEMORY_MAP_LIMITS.title), preview: cut(namedIn(handle, spot, row.quote || row.text), MEMORY_MAP_LIMITS.preview), body: cut(row.quote ? `${row.text} They said: "${row.quote}"` : row.text, MEMORY_MAP_LIMITS.body), at: row.validFrom || null, topic: FACT_TOPICS[row.slot] ?? 'Facts', app, person, ring: row.ring, source: placeOf(person, roomName, app), mine: OWNER_SLOTS.has(row.slot), lines: withLines ? linesAround(handle, spot?.chatId ?? null, spot?.sentAtMs ?? null, spot) : [], avatar: row.avatarHash }
 }
 
 export function mediaItems(handle: Database, most: number): MemoryMapItem[] {
