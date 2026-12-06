@@ -12,6 +12,7 @@ import { db } from "../../../inbox/store/index.ts";
 import { chatThreadOf, promiseItems } from "../../../memory/map/index.ts";
 import { placeNameOf } from "../../../storage/platform/helpers/places.ts";
 import { recipeCards } from "./recipes/index.ts";
+import { snapshotCards } from "./helpers/index.ts";
 import type { KitRecipeDeps } from "./recipes/index.ts";
 import { MEMORY_MAP_KIT_ENV } from "../memoryMap/types.ts";
 import { REPORT_VIEW_META_KEY } from "../report/types.ts";
@@ -466,6 +467,7 @@ export interface KitCardsDeps {
   thread: MemoryMapDeps["thread"];
   avatar: MemoryMapDeps["avatar"];
   recipes: KitRecipeDeps;
+  snapshot: typeof snapshotCards;
 }
 
 const iconFor = (mark: KitMark): KitMark => {
@@ -609,6 +611,7 @@ export const KIT_CARDS_DEPS: KitCardsDeps = {
   serve: MEMORY_MAP_DEPS.serve,
   thread: MEMORY_MAP_DEPS.thread,
   avatar: MEMORY_MAP_DEPS.avatar,
+  snapshot: (url, asks) => snapshotCards(url, asks),
   recipes: { thread: MEMORY_MAP_DEPS.thread, chat: (ask) => chatThreadOf(db(), ask), promises: (most) => promiseItems(db(), most), relate: (prompt) => relateContexts(prompt), room: (account, room) => roomNameOf(account, room), now: () => Date.now() },
 };
 
@@ -627,13 +630,13 @@ function roomNameOf(account: string, room: string): { name: string | null; platf
   return { name: placeNameOf(db(), stored.platform, account, room) ?? (stored.name && stored.name !== room ? stored.name : null), platform: stored.platform };
 }
 
-export function runKitCards(input: unknown, ui: boolean, deps: KitCardsDeps = KIT_CARDS_DEPS): CallToolResult | Promise<CallToolResult> {
+export function runKitCards(input: unknown, ui: boolean, deps: KitCardsDeps = KIT_CARDS_DEPS): Promise<CallToolResult> {
   const given = loose(input);
   if (!given || !Array.isArray(given.from) || !given.from.length) return drawCards(input, ui, deps, []);
   return recipeCards(given.from, deps.recipes).then((built) => drawCards({ ...given, cards: [...(Array.isArray(given.cards) ? given.cards : []), ...built.cards] }, ui, deps, built.dropped));
 }
 
-function drawCards(input: unknown, ui: boolean, deps: KitCardsDeps, before: KitCardsDropped[]): CallToolResult {
+async function drawCards(input: unknown, ui: boolean, deps: KitCardsDeps, before: KitCardsDropped[]): Promise<CallToolResult> {
   const cardsRead = cardsOf(input);
   const read = { ...cardsRead, dropped: [...before, ...cardsRead.dropped] };
   const issues = read.dropped.map((each) => `${each.path}: ${each.why}`);
@@ -649,7 +652,9 @@ function drawCards(input: unknown, ui: boolean, deps: KitCardsDeps, before: KitC
   const rev = createHash("sha256").update(JSON.stringify([read.title, cards])).digest("hex").slice(0, 24);
   keepCards({ rev, ...(read.title ? { title: read.title } : {}), cards });
   const origin = deps.serve(dist, { cards: (rev) => keptCards(rev), avatar: deps.avatar });
-  const view = { url: kitCardsUrl(origin, rev), rev: `cards:${rev}`, ask: {}, still: true };
+  const url = kitCardsUrl(origin, rev);
+  const page = await deps.snapshot(`${url}&theme=light`, { cards: cards.map((card) => ({ id: card.id, buttons: card.buttons.map((button) => ({ ask: button.ask })) })) });
+  const view = { url, rev: `cards:${rev}`, ask: {}, still: true, ...(page ? { page } : {}) };
   const said = `${read.cards.length === 1 ? "The card is" : `${read.cards.length} cards are`} shown to the person. What they press or type there comes to you as their next message; nothing was sent to anyone. Don't repeat the cards as text.`;
   const shown = read.cards.map((card) => ({ id: card.id, title: cardLabel(card) }));
   return { content: [{ type: "text", text: `${shown.map((card) => `- ${card.title}`).join("\n")}\n\n${said}` }], structuredContent: { ...(read.title ? { title: read.title } : {}), cards: shown, dropped: read.dropped, drawn: true }, _meta: { [REPORT_VIEW_META_KEY]: view } };
