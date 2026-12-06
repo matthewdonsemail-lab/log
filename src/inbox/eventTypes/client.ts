@@ -1,7 +1,7 @@
-import { DERIVED_EVENT_TYPES } from "../../storage/platform/types.ts";
-import { INTERNAL_TYPES, KNOWN_TYPES } from "../store/types.ts";
-import { DOER_TEXT, EVENT_TYPES, UNRECOGNISED_LABEL } from "./types.ts";
-import type { EventTypeDoc } from "./types.ts";
+import { DERIVED_EVENT_TYPES } from "../../storage/platform/types";
+import { INTERNAL_TYPES, KNOWN_TYPES } from "../store/types";
+import { DOER_TEXT, EVENT_TYPES, UNRECOGNISED_LABEL } from "./types";
+import type { EventTypeDoc } from "./types";
 
 export function recordedEventTypes(): string[] {
   return [...new Set([...Object.values(KNOWN_TYPES).flat(), ...INTERNAL_TYPES, ...DERIVED_EVENT_TYPES])].sort();

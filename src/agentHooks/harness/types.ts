@@ -139,14 +139,14 @@ export const HARNESSES: readonly Harness[] = [
   },
   {
     id: "grok",
-    label: "Grok (xAI API)",
+    label: "Grok",
     doc: "grok.md",
     capabilities: { ...ALL_UNKNOWN, ...NO_HOOKS },
     pluginFormat: "none",
     router: "ask",
     contextLimit: null,
     limitSource: "no hooks",
-    connects: "hosted",
+    connects: "both",
   },
 ];
 

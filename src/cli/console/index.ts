@@ -48,7 +48,7 @@ export const CONSOLE_USAGE = [
   "       log console platforms [--platform <p>] [--json]",
   "       log console usage [--days <1|7|30>] [--json]",
   "       log console events [--kind <kind>] [--status <recorded|succeeded|failed|unknown>] [--by <you|log|them>] [--platform <platform>] [--page <n>] [--pageSize <n>] [--json]",
-  "       log console aiClients [--client <claudeCode|codex|opencode>] [--json]",
+  "       log console aiClients [--client <claudeCode|codex|opencode|hermes|grok>] [--json]",
   "       log console settings [--json]",
   "Everything is local: no sign-in, no team. Each screen reads the same src/console loader as the web console's /api/console endpoint.",
 ].join("\n");
@@ -87,7 +87,7 @@ export const CONSOLE_INPUT: CommandInput = {
         JSON_FLAG,
       ],
     },
-    { words: ["aiClients"], effect: "read", summary: "The MCP config for this machine for Claude Code, Codex or opencode", positionals: [], flags: [{ name: "client", kind: "enum", values: AI_CLIENTS, description: "Only this client" }, JSON_FLAG] },
+    { words: ["aiClients"], effect: "read", summary: "The MCP config for this machine for Claude Code, Codex, OpenCode, Hermes or Grok", positionals: [], flags: [{ name: "client", kind: "enum", values: AI_CLIENTS, description: "Only this client" }, JSON_FLAG] },
     { words: ["settings"], effect: "read", summary: "Where log.db, runs, accounts and settings live, each account's governor today and the web console's address", positionals: [], flags: [JSON_FLAG] },
   ],
 };

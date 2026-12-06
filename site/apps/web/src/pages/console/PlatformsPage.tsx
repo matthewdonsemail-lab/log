@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { Spinner } from '@listeningkit/ui'
 import { useErrorToast } from '@/lib/useErrorToast'
 import { ConsoleLayout, SectionHeading } from './ConsoleLayout'
@@ -34,6 +34,7 @@ export function Legend() {
 }
 
 export function PlatformsPage() {
+  const navigate = useNavigate()
   const { target } = useConsoleTarget()
   const query = useQuery({ queryKey: ['consolePlatforms', targetKey(target), null], queryFn: ({ signal }) => loadConsolePlatforms(target!, null, signal), enabled: Boolean(target), retry: false, refetchOnWindowFocus: false })
   useErrorToast(query.isError, query.error, 'Could not load what log can do on each platform.')
@@ -54,7 +55,7 @@ export function PlatformsPage() {
             <th scope="col" className="w-[20%] px-4 py-3 font-medium">Things you can read</th>
             <th scope="col" className="w-[12%] px-5 py-3 text-right font-medium">Next step</th>
           </tr></thead>
-          <tbody className="divide-y divide-slate-100">{rows.map((row) => <tr key={row.platform} className="transition-colors hover:bg-slate-50/60">
+          <tbody className="divide-y divide-slate-100">{rows.map((row) => <tr key={row.platform} data-platform-row={row.platform} onClick={(event) => { if (!(event.target as HTMLElement).closest('a, button')) navigate(platformPath(row.platform)) }} className="cursor-pointer transition-colors hover:bg-slate-50/60">
             <th scope="row" className="px-5 py-4 font-normal"><Link to={platformPath(row.platform)} data-platform-link={row.platform} className="flex min-w-0 max-w-full items-center gap-3 rounded text-left font-semibold text-slate-900 outline-none hover:text-[#1B6FD6] focus-visible:ring-2 focus-visible:ring-blue-400"><span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center text-slate-700"><EventLogo platform={row.platform} /></span><span className="truncate">{row.label}</span></Link></th>
             <td className="px-4 py-4 text-slate-700"><AccountsCell row={row} /></td>
             <td className="whitespace-nowrap px-4 py-4 tabular-nums text-slate-700">{row.actions} <span className="text-slate-500">({row.writes} change)</span></td>

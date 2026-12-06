@@ -21,7 +21,7 @@ A harness is the agent app someone talks to log through: Claude, ChatGPT, Cursor
 | [Antigravity](README.md) | yes | yes | yes | unknown | unknown | unknown | unknown | the prompt hook | 7,500 characters | local | `.agents/hooks.json` |
 | [Claude (web, desktop, mobile)](claudeApp.md) | no | no | no | yes | unknown | unknown | unknown | `getGuide({ ask })` | no hooks | hosted | none |
 | [ChatGPT](chatgpt.md) | no | no | no | yes | yes | unknown | unknown | `getGuide({ ask })` | no hooks | hosted | none |
-| [Grok (xAI API)](grok.md) | no | no | no | unknown | unknown | unknown | unknown | `getGuide({ ask })` | no hooks | hosted | none |
+| [Grok](grok.md) | no | no | no | unknown | unknown | unknown | unknown | `getGuide({ ask })` | no hooks | hosted or local | none |
 <!-- /harnessTable -->
 
 The table is `HARNESSES` in `src/agentHooks/harness/types.ts`; every hook file and this table are written from it and from `AGENT_HOOKS`. "unknown" means no source in [sources.md](../proposals/sources.md) states it. Each hook's text is cut to the limit shown. "Draws MCP Apps" comes from the [MCP extension support matrix](https://modelcontextprotocol.io/extensions/client-matrix), read on 2026-11-13. It is community-maintained, so test before relying on it.

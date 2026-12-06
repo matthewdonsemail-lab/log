@@ -14,7 +14,7 @@ export const CONSOLE_SCREENS: readonly ConsoleScreen[] = [
   { domain: "platforms", label: "Platforms", route: "/console/platforms", api: "/api/console/platforms", summary: "What log can do and read on each platform, and what each needs" },
   { domain: "usage", label: "Usage", route: "/console/usage", api: "/api/console/usage", summary: "Calls by kind over 1, 7 or 30 days" },
   { domain: "events", label: "Events", route: "/console/events", api: "/api/console/events", summary: "Newest events, filtered by kind and status" },
-  { domain: "aiClients", label: "AI clients", route: "/console/mcp", api: "/api/console/aiClients", summary: "The MCP config for Claude Code, Codex or opencode" },
+  { domain: "aiClients", label: "AI clients", route: "/console/mcp", api: "/api/console/aiClients", summary: "The MCP config for Claude Code, Codex, OpenCode, Hermes or Grok" },
   { domain: "settings", label: "Settings", route: "/console/settings", api: "/api/console/settings", summary: "Paths, each account's governor and the web console" },
 ];
 

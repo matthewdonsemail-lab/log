@@ -8,6 +8,7 @@ type AgentPlatformDefinition = {
   darkLogo?: string
   harness?: string
   mark?: BrandMarkId
+  tileLogo?: string
   theme: 'dark' | 'light' | 'paper'
 }
 
@@ -16,7 +17,7 @@ export const agentPlatforms: AgentPlatformDefinition[] = [
   { id: 'codex', label: 'Codex', logo: 'chatgpt.svg', theme: 'light', harness: 'codex', mark: 'chatgpt' },
   { id: 'claude', label: 'Claude', logo: 'claude-desktop.svg', theme: 'paper', harness: 'claudeApp' },
   { id: 'grokBot', label: 'Grok Bot', logo: 'grokBot.svg', theme: 'light', harness: 'grok' },
-  { id: 'hermes', label: 'Hermes Agent', logo: 'hermesAgent.png', theme: 'dark', harness: 'hermes' },
+  { id: 'hermes', label: 'Hermes Agent', logo: 'hermesAgent.png', theme: 'dark', harness: 'hermes', tileLogo: 'hermes.svg' },
   { id: 'cursor', label: 'Cursor', logo: 'cursor.svg', theme: 'light', harness: 'cursor' },
   { id: 'openClaw', label: 'OpenClaw', logo: 'openClaw.svg', theme: 'light' },
   { id: 'openCode', label: 'OpenCode', logo: 'openCode.svg', darkLogo: 'openCodeLight.svg', theme: 'dark', harness: 'opencode' },
@@ -35,6 +36,7 @@ export function harnessPlatform(harness: string): AgentPlatformDefinition | null
 export function HarnessLogo({ harness, label }: { harness: string; label: string }) {
   const platform = harnessPlatform(harness)
   if (platform?.mark) return <BrandMark id={platform.mark} className="!size-full text-white" />
+  if (platform?.tileLogo) return <img src={`/logos/tools/${platform.tileLogo}`} alt="" className="size-full object-contain brightness-0 invert" />
   if (platform?.darkLogo) return <img src={`/logos/tools/${platform.darkLogo}`} alt="" className="size-full object-contain" />
   return platform ? <img src={`/logos/tools/${platform.logo}`} alt="" className="size-full object-contain brightness-0 invert" /> : <span className="text-5xl font-black text-white">{label.slice(0, 1).toUpperCase()}</span>
 }

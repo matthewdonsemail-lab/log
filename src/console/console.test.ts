@@ -116,10 +116,13 @@ describe("console loaders", () => {
     expect(() => filterConsoleEvents({ schemaVersion: 1, source: "workspace", generatedAt: "", events: [] }, { status: "odd" as never })).toThrow("consoleEventStatusInvalid");
   });
 
-  test("ai clients print this machine's MCP config for Claude Code, Codex and opencode", () => {
+  test("ai clients print this machine's MCP config for Claude Code, Codex, opencode, Hermes and Grok", () => {
     const data = loadConsoleAiClients({ root: join(home, "log checkout") });
     expect(data.server).toEqual(["bun", "--cwd", join(home, "log checkout"), "bin/logMcp.ts"]);
-    expect(data.clients.map((client) => client.id)).toEqual(["claudeCode", "codex", "opencode"]);
+    expect(data.clients.map((client) => client.id)).toEqual(["claudeCode", "codex", "opencode", "hermes", "grok"]);
+    expect(data.clients[3].command).toBe("hermes mcp add log --command logMcp");
+    expect(data.clients[4].command).toBe(`grok mcp add log -- bun --cwd ${shellWord(join(home, "log checkout"))} bin/logMcp.ts`);
+    expect(data.clients[4].config).toContain("[mcp_servers.log]");
     expect(data.clients[0].command).toBe(`claude mcp add log -- bun --cwd ${shellWord(join(home, "log checkout"))} bin/logMcp.ts`);
     expect(JSON.parse(data.clients[0].config)).toEqual({ mcpServers: { log: { command: "bun", args: ["--cwd", join(home, "log checkout"), "bin/logMcp.ts"] } } });
     expect(data.clients[1].config).toContain("[mcp_servers.log]");
