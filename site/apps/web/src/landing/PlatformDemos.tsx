@@ -2,12 +2,13 @@ import type { ReactNode } from 'react'
 import { motion, useMotionValue, useTransform } from 'motion/react'
 import type { IconDefinition } from '@fortawesome/fontawesome-svg-core'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faDiscord, faFacebook, faInstagram, faLinkedin, faReddit, faSlack, faXTwitter } from '@fortawesome/free-brands-svg-icons'
+import { faDiscord, faFacebook, faInstagram, faLinkedin, faReddit, faSlack, faTiktok, faXTwitter, faYoutube } from '@fortawesome/free-brands-svg-icons'
 import { faComment, faFaceSmile, faHeart, faImage, faThumbsUp } from '@fortawesome/free-regular-svg-icons'
 import {
   faArrowDown,
   faArrowUp,
   faCaretRight,
+  faCircleCheck,
   faCirclePlus,
   faEarthAmericas,
   faGear,
@@ -19,6 +20,7 @@ import {
   faPaperPlane,
   faRetweet,
   faShare,
+  faUpload,
 } from '@fortawesome/free-solid-svg-icons'
 import { faPlug } from '@fortawesome/free-solid-svg-icons'
 import { HARNESS_PAGES } from './useCases/harnessPages'
@@ -430,6 +432,116 @@ function InstagramDemo() {
   )
 }
 
+const TT_FONT = { fontFamily: '"TikTok Sans", "Proxima Nova", Arial, Helvetica, sans-serif' }
+
+function TiktokDemo() {
+  return (
+    <div className="w-full rounded-2xl border border-[#E3E3E4] bg-white text-left text-sm text-[#161823]" style={TT_FONT}>
+      <div className="flex items-center gap-2 border-b border-[#E3E3E4] px-4 py-2.5">
+        <Icon icon={faTiktok} className="text-2xl" />
+        <span className="text-lg font-extrabold tracking-tight">TikTok Studio</span>
+        <Step index={0} className="ml-auto flex items-center gap-2 rounded-full bg-white p-1">
+          <Avatar name="you" color="#FE2C55" size="size-7" />
+          <LogTag>signed in</LogTag>
+        </Step>
+      </div>
+      <div className="flex flex-col gap-2 p-3">
+        <Step index={1} className="flex items-center gap-3 rounded-xl bg-white p-2">
+          <span className="flex h-16 w-11 shrink-0 items-center justify-center rounded-lg bg-[#161823] text-white"><Icon icon={faUpload} /></span>
+          <div className="min-w-0 flex-1">
+            <div className="truncate font-semibold">before-after-kitchen.mp4</div>
+            <div className="mt-1 truncate rounded-md border border-[#E3E3E4] px-2 py-1 text-[#161823]/80">full kitchen clear-out in 2 hours #rubbishremoval</div>
+          </div>
+        </Step>
+        <Step index={2} className="rounded-xl bg-white px-3 py-2">
+          <div className="flex items-center justify-between text-xs text-[#161823]/60"><span>Your last video</span><LogTag>stats</LogTag></div>
+          <div className="mt-1.5 grid grid-cols-3 gap-2 text-center">
+            {[['12.4k', 'views'], ['981', 'likes'], ['64', 'comments']].map(([value, label]) => <div key={label} className="rounded-lg bg-[#F1F1F2] py-1.5"><div className="font-bold">{value}</div><div className="text-[11px] text-[#161823]/60">{label}</div></div>)}
+          </div>
+        </Step>
+        <Step index={3} className="flex items-center gap-2 rounded-xl bg-white px-3 py-2">
+          <span className="min-w-0 flex-1 truncate text-[#161823]/70">Who can watch: Everyone</span>
+          <LogTag className="bg-[#161823]">dry run</LogTag>
+          <span className="rounded-md bg-[#FE2C55] px-4 py-1.5 font-semibold text-white">Post</span>
+        </Step>
+      </div>
+    </div>
+  )
+}
+
+const YT_FONT = { fontFamily: 'Roboto, Arial, sans-serif' }
+
+function YoutubeDemo() {
+  return (
+    <div className="w-full rounded-2xl border border-[#E5E5E5] bg-white text-left text-sm text-[#0F0F0F]" style={YT_FONT}>
+      <div className="flex items-center gap-2 border-b border-[#E5E5E5] px-4 py-2.5">
+        <Icon icon={faYoutube} className="text-2xl text-[#FF0000]" />
+        <span className="text-lg font-bold tracking-tight">Studio</span>
+        <Step index={0} className="ml-auto flex items-center gap-2 rounded-full bg-white p-1">
+          <Avatar name="you" color="#065FD4" size="size-7" />
+          <LogTag>your channel</LogTag>
+        </Step>
+      </div>
+      <div className="flex flex-col gap-2 p-3">
+        <div className="px-1 text-base font-semibold">Upload videos</div>
+        <Step index={1} className="flex items-center gap-3 rounded-xl bg-white p-2">
+          <span className="flex h-12 w-20 shrink-0 items-center justify-center rounded-lg bg-[#F2F2F2] text-[#606060]"><Icon icon={faUpload} /></span>
+          <div className="min-w-0 flex-1">
+            <div className="text-[11px] text-[#606060]">Title (required)</div>
+            <div className="truncate font-medium">How we cleared a 3-bed house in a day</div>
+          </div>
+        </Step>
+        <Step index={2} className="rounded-xl bg-white px-3 py-2">
+          <div className="text-[11px] text-[#606060]">Visibility</div>
+          <div className="mt-1 flex gap-2 text-xs font-medium">
+            {['Private', 'Unlisted', 'Public'].map((option) => <span key={option} className={`rounded-full border px-3 py-1 ${option === 'Public' ? 'border-[#065FD4] bg-[#DEF1FF] text-[#065FD4]' : 'border-[#E5E5E5] text-[#606060]'}`}>{option}</span>)}
+          </div>
+        </Step>
+        <Step index={3} className="flex items-center gap-2 rounded-xl bg-white px-3 py-2">
+          <span className="min-w-0 flex-1 truncate text-[#606060]">Checks complete. No issues found.</span>
+          <LogTag className="bg-[#0F0F0F]">dry run</LogTag>
+          <span className="rounded-full bg-[#065FD4] px-4 py-1.5 font-medium text-white">Publish</span>
+        </Step>
+      </div>
+    </div>
+  )
+}
+
+const FV_FONT = { fontFamily: 'Macan, "Helvetica Neue", Helvetica, Arial, sans-serif' }
+
+function FiverrDemo() {
+  const checks = [
+    { label: 'Open fiverr.com with the saved session', tag: 'signed in' },
+    { label: 'Keep the sign-in cookies for next time', tag: 'session kept' },
+    { label: 'Fiverr answered: still signed in', tag: 'checked' },
+  ]
+  return (
+    <div className="w-full rounded-2xl border border-[#E4E5E7] bg-white text-left text-sm text-[#404145]" style={FV_FONT}>
+      <div className="flex items-center gap-2 border-b border-[#E4E5E7] px-4 py-2.5">
+        <span className="text-2xl font-extrabold tracking-tight text-[#404145]">fiverr<span className="text-[#1DBF73]">.</span></span>
+        <div className="ml-2 hidden flex-1 items-center gap-2 rounded-md border border-[#C5C6C9] px-3 py-1.5 text-[#74767E] sm:flex">
+          <Icon icon={faMagnifyingGlass} className="text-sm" />
+          What service are you looking for today?
+        </div>
+        <Avatar name="you" color="#1DBF73" size="size-7" />
+      </div>
+      <div className="flex flex-col gap-2 p-3">
+        {checks.map((check, index) => (
+          <Step key={check.tag} index={index} className="flex items-center gap-3 rounded-xl bg-white px-3 py-2.5">
+            <Icon icon={faCircleCheck} className="text-lg text-[#1DBF73]" />
+            <span className="min-w-0 flex-1 truncate font-medium text-[#404145]">{check.label}</span>
+            <LogTag>{check.tag}</LogTag>
+          </Step>
+        ))}
+        <Step index={3} className="flex items-center gap-2 rounded-xl bg-white px-3 py-2 text-xs text-[#74767E]">
+          <LogTag>session check</LogTag>
+          reads only: nothing is sent or changed
+        </Step>
+      </div>
+    </div>
+  )
+}
+
 function HarnessDemo({ page }: { page: PlatformPage }) {
   const setup = page.harness!
   const look = setup.window
@@ -475,6 +587,9 @@ export const PLATFORM_DEMOS: Record<string, () => ReactNode> = {
   instagram: InstagramDemo,
   reddit: RedditDemo,
   linkedin: LinkedinDemo,
+  tiktok: TiktokDemo,
+  youtube: YoutubeDemo,
+  fiverr: FiverrDemo,
   ...Object.fromEntries(HARNESS_PAGES.map((page) => [page.platformId, () => <HarnessDemo page={page} />])),
 }
 
