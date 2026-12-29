@@ -1,5 +1,5 @@
 import { findTwitterAccount, recordTwitterSession, twitterGate } from "../../../twitter/account/session/index.ts";
-import type { TwitterAccount, TwitterEngineRun, TwitterEngineSpec } from "../../../twitter/account/session/index.ts";
+import type { TwitterAccount, TwitterEngineRun, TwitterEngineSpec, TwitterWait } from "../../../twitter/account/session/index.ts";
 import { recordLogWrite } from "../../../twitter/ownActivity/index.ts";
 import { isBusy, whenFree } from "../../../inbox/store/index.ts";
 import { refuse } from "../../runner/helpers/index.ts";
@@ -14,7 +14,7 @@ export async function openTwitterAccount(context: CommandContext, label: string,
   const direct = context.directTwitter;
   if (!direct) return { ok: false, result: { code: 1, stderr: `log ${label}: the direct-API engine isn't wired in this context` } };
   const engine: Engine = async (spec) => {
-    const run = await direct(account, spec);
+    const run = await direct(account, spec, saysWaiting(context, account.accountName));
     recordLogWrite(account.accountName, spec, run);
     try {
       for (const line of await whenFree(() => recordTwitterSession(context.accounts, account, run, context.now?.() ?? new Date()), context.sleep)) context.err(line);
@@ -25,6 +25,15 @@ export async function openTwitterAccount(context: CommandContext, label: string,
     return run;
   };
   return { ok: true, account, engine };
+}
+
+export function waitingLine(accountName: string, wait: TwitterWait): string {
+  const ahead = wait.ahead ? `, with ${wait.ahead} more ${wait.ahead === 1 ? "call" : "calls"} ahead of this one` : "";
+  return `${accountName}: waiting for its one X session, busy with ${wait.behind} for ${wait.runningSeconds} s so far${ahead}`;
+}
+
+export function saysWaiting(context: Pick<CommandContext, "err">, accountName: string): (wait: TwitterWait) => void {
+  return (wait) => context.err(waitingLine(accountName, wait));
 }
 
 export function governorLine(run: TwitterEngineRun): string | null {

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { marketplaceFixture } from "../../accounts/store/index.ts";
 import { mergeCookieShape, twitterCookies } from "../../twitter/account/session/index.ts";
-import type { TwitterEngineRun } from "../../twitter/account/session/index.ts";
+import type { TwitterEngineRun, TwitterWait } from "../../twitter/account/session/index.ts";
 import { runCli } from "../runner/index.ts";
 
 function fixture() {
@@ -10,7 +10,7 @@ function fixture() {
   return store;
 }
 
-async function run(argv: string[], engine?: TwitterEngineRun, store = fixture()) {
+async function run(argv: string[], engine?: TwitterEngineRun, store = fixture(), wait?: TwitterWait) {
   const out: string[] = [];
   const err: string[] = [];
   const calls: string[] = [];
@@ -18,14 +18,23 @@ async function run(argv: string[], engine?: TwitterEngineRun, store = fixture())
     accounts: store,
     out: (l) => out.push(l),
     err: (l) => err.push(l),
-    directTwitter: (account, spec) => {
+    directTwitter: (account, spec, onWait) => {
       calls.push(`${account.accountName}:${spec.action}`);
+      if (wait) onWait?.(wait);
       return engine ?? { answer: { ok: false, code: "notExpected" }, refreshed: null };
     },
   });
   const row = store.rows.socialAccounts!.find((r) => r.accountName === "xTwo")!;
   return { code, out: out.join("\n"), err: err.join("\n"), calls, row };
 }
+
+describe("a call that waits for the account's one X session", () => {
+  test("says what it waits behind, for how long and how many are ahead", async () => {
+    const r = await run(["twitter", "session", "check", "--account", "xTwo"], { answer: { ok: true, loginState: "loggedIn", userId: "42", screenName: "xtwo" }, refreshed: null }, fixture(), { type: "waiting", behind: "webClient", runningSeconds: 45, ahead: 1 });
+    expect(r.code).toBe(0);
+    expect(r.err).toContain("xTwo: waiting for its one X session, busy with webClient for 45 s so far, with 1 more call ahead of this one");
+  });
+});
 
 describe("log twitter session check", () => {
   test("loggedIn: on the direct-API engine with no proxy, sessionState and refreshed cookies go back to the account store in the stored shape", async () => {

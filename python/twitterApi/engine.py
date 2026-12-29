@@ -124,6 +124,7 @@ def governor_status(account: str, writes_per_day: int | None = None) -> dict[str
 
 
 TRANSACTION_SECONDS = 3 * 3600
+REKEY_SECONDS = 600
 LOCK_WAIT_SECONDS = 900
 SPACING_SECONDS = (4.0, 11.0)
 READ_SPACING_SECONDS = (0.8, 2.5)
@@ -168,15 +169,26 @@ def forget_transaction(client: Any, account: str) -> None:
         pass
 
 
+def key_is_old(client: Any, account: str, now: float | None = None) -> bool:
+    if client.client_transaction.home_page_response == "restored":
+        return True
+    try:
+        saved = json.loads(transaction_path(account).read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return False
+    return (now or time.time()) - float(saved.get("savedAt") or 0) > REKEY_SECONDS
+
+
 async def act_rekeyed(client: Any, cookies: dict[str, str], spec: dict[str, Any], governor: Any = None) -> dict[str, Any]:
     from twikit.errors import NotFound
 
     try:
         return await act(client, cookies, spec, governor)
     except NotFound:
-        if spec.get("action") not in READS or client.client_transaction.home_page_response != "restored":
+        account = str(spec.get("account") or "")
+        if spec.get("action") not in READS or not key_is_old(client, account):
             raise
-        forget_transaction(client, str(spec.get("account") or ""))
+        forget_transaction(client, account)
         if governor is not None:
             governor.before_request(is_mutation=False, quiet=True)
         return await act(client, cookies, spec, governor)
@@ -229,6 +241,32 @@ class AccountLock:
             except OSError:
                 pass
         self.handle.close()
+
+
+class Hold:
+    def __init__(self) -> None:
+        self.releases: list[Any] = []
+
+    def add(self, release: Any) -> None:
+        self.releases.append(release)
+
+    async def let_go(self) -> None:
+        if not self.releases:
+            return
+        release = self.releases.pop()
+        try:
+            await release()
+        finally:
+            await self.let_go()
+
+
+HOLD: contextvars.ContextVar[Hold | None] = contextvars.ContextVar("accountHold", default=None)
+
+
+async def let_others_through() -> None:
+    hold = HOLD.get()
+    if hold is not None:
+        await hold.let_go()
 
 
 SESSIONS: dict[str, Any] = {}
@@ -1658,6 +1696,7 @@ async def web_client(client: Any, spec: dict[str, Any]) -> dict[str, Any]:
     home = await client.http.request("GET", "https://x.com/home", headers=page_headers)
     html = home.text
     (folder / "home.html").write_text(html, encoding="utf-8")
+    await let_others_through()
     scripts = sorted(set(re.findall(r"https://abs\.twimg\.com/[^\"'\s]+?\.js", html)))
     chunks = sorted(url for name, url in chunk_urls_of(html).items() if LIVE_CHUNKS.search(name))
     scripts = scripts + [url for url in chunks if url not in scripts]
@@ -2570,17 +2609,25 @@ async def run(spec: dict[str, Any]) -> dict[str, Any]:
             await lock.__aenter__()
     except AccountBusy as e:
         return {"ok": False, "code": "accountBusy", "detail": str(e)}
+    hold = HOLD.get() or Hold()
+    token = HOLD.set(hold)
+    hold.add(lock.__aexit__)
+
+    async def mark() -> None:
+        mark_call(account)
+
     try:
         wait = spacing_wait(account, action=action)
         if wait:
             with timing.span("spacing", seconds=round(wait, 2)):
                 await asyncio.sleep(wait)
-        try:
-            return await run_locked(spec, cookies, action, account)
-        finally:
-            mark_call(account)
+        hold.add(mark)
+        return await run_locked(spec, cookies, action, account)
     finally:
-        await lock.__aexit__()
+        try:
+            await hold.let_go()
+        finally:
+            HOLD.reset(token)
 
 
 async def run_locked(spec: dict[str, Any], cookies: dict[str, str], action: str, account: str) -> dict[str, Any]:

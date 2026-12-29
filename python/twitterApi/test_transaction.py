@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import json
 import sys
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -40,11 +41,11 @@ def scripted(monkeypatch, answers):
     return calls
 
 
-def keep(tmp_path, monkeypatch) -> Path:
+def keep(tmp_path, monkeypatch, saved_at: float = 0) -> Path:
     monkeypatch.setenv("LOG_TWITTER_STATE", str(tmp_path))
     path = engine.transaction_path("one")
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps({"savedAt": 0, "state": {"key": "old"}}), encoding="utf-8")
+    path.write_text(json.dumps({"savedAt": saved_at, "state": {"key": "old"}}), encoding="utf-8")
     return path
 
 
@@ -81,11 +82,45 @@ def test_a_write_is_never_sent_again(tmp_path, monkeypatch):
     raise AssertionError("a write was sent twice")
 
 
-def test_a_key_made_this_run_is_not_made_again(tmp_path, monkeypatch):
-    keep(tmp_path, monkeypatch)
+def test_a_read_refused_on_a_key_this_session_made_hours_ago_is_read_once_more_on_a_new_key(tmp_path, monkeypatch):
+    saved = keep(tmp_path, monkeypatch, time.time() - 12 * 3600)
+    calls = scripted(monkeypatch, [NotFound("status: 404"), {"ok": True, "followers": []}])
+    governor = Governor()
+    out = asyncio.run(engine.act_rekeyed(client("<html>"), {}, {"action": "followers", "account": "one"}, governor))
+    assert out == {"ok": True, "followers": []}
+    assert calls == ["<html>", None]
+    assert not saved.exists()
+    assert governor.reads == 1
+
+
+def test_a_write_on_an_old_key_is_never_sent_again(tmp_path, monkeypatch):
+    saved = keep(tmp_path, monkeypatch, time.time() - 12 * 3600)
+    calls = scripted(monkeypatch, [NotFound("status: 404"), {"ok": True}])
+    try:
+        asyncio.run(engine.act_rekeyed(client("<html>"), {}, {"action": "reply", "account": "one"}, Governor()))
+    except NotFound:
+        assert calls == ["<html>"]
+        assert saved.exists()
+        return
+    raise AssertionError("a write was sent twice")
+
+
+def test_a_key_made_lately_is_not_made_again(tmp_path, monkeypatch):
+    keep(tmp_path, monkeypatch, time.time() - 60)
     calls = scripted(monkeypatch, [NotFound("status: 404"), {"ok": True}])
     try:
         asyncio.run(engine.act_rekeyed(client("<html>"), {}, {"action": "ownActivity", "account": "one"}, Governor()))
+    except NotFound:
+        assert calls == ["<html>"]
+        return
+    raise AssertionError("a fresh key was thrown away")
+
+
+def test_a_key_not_saved_yet_was_made_by_this_call_and_is_not_made_again(tmp_path, monkeypatch):
+    keep(tmp_path, monkeypatch).unlink()
+    calls = scripted(monkeypatch, [NotFound("status: 404"), {"ok": True}])
+    try:
+        asyncio.run(engine.act_rekeyed(client("<html>"), {}, {"action": "followers", "account": "one"}, Governor()))
     except NotFound:
         assert calls == ["<html>"]
         return

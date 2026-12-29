@@ -20,7 +20,7 @@ import { watermarkReadingOf } from "../../twitter/copy/watermark/index.ts";
 import { JSON_FLAG, parseArgs, parserSpecOf, refuse, refuseError } from "../runner/helpers/index.ts";
 import type { Command, CommandContext, CommandInput, CommandResult, FlagSpec } from "../runner/types.ts";
 import { openAccount as openSlackAccount, chatIdOf as slackChatIdOf, inWorkspace } from "../slack/index.ts";
-import { openTwitterAccount } from "../twitter/helpers/account.ts";
+import { openTwitterAccount, saysWaiting } from "../twitter/helpers/account.ts";
 import { gateDeps } from "../twitter/helpers/voice.ts";
 
 type VoiceHeld = { guard: Extract<SendGuard, { ok: true }>; note: VoiceNote };
@@ -237,6 +237,6 @@ export const twitterVoiceCommand = voiceNoteCommandOf({
     const said = String(flags["with"]).trim().replace(/^@/, "");
     const who = /^\d{5,25}$/.test(said) ? { userId: said } : { screenName: said };
     const account = opened.account;
-    return { ok: true, account: account.accountName, chatId: said, label: /^\d+$/.test(said) ? said : `@${said}`, claimWith: said, gateHandle: said, send: async (note, approvedBy) => (await direct(account, { action: "xchatVoice", ...who, path: note.path, seconds: note.seconds, live: true, approvedBy, chatPin } as never)).answer as PlatformAnswer };
+    return { ok: true, account: account.accountName, chatId: said, label: /^\d+$/.test(said) ? said : `@${said}`, claimWith: said, gateHandle: said, send: async (note, approvedBy) => (await direct(account, { action: "xchatVoice", ...who, path: note.path, seconds: note.seconds, live: true, approvedBy, chatPin } as never, saysWaiting(context, account.accountName))).answer as PlatformAnswer };
   },
 });

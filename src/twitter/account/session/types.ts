@@ -95,6 +95,13 @@ export interface XChatLiveEvent {
   openedLate?: { tries: number; waitedSeconds: number; firstError: string }
 }
 
+export interface TwitterWait {
+  type: 'waiting'
+  behind: string
+  runningSeconds: number
+  ahead: number
+}
+
 export interface TwitterFollow {
   handle: string
   followsYou?: boolean

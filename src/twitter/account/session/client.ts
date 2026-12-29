@@ -12,7 +12,7 @@ import type { FacebookAccount, SocialAccountRow } from '../../../platformKit/soc
 import { twitterStateRoot, writeLocalSession, writesPerDayOf } from '../../../directApi/engine/index'
 import { timedEngine } from '../../../observability/timing/index'
 import type { EngineTrace } from '../../../observability/timing/index'
-import type { TwitterEngineRun, TwitterEngineSpec, TwitterGate, TwitterSessionAnswer, XChatLiveEvent } from './types'
+import type { TwitterEngineRun, TwitterEngineSpec, TwitterGate, TwitterSessionAnswer, TwitterWait, XChatLiveEvent } from './types'
 import { callHost, readHostInfo } from './helpers'
 import { sessionHandoff } from '../../../storage/secrets/index'
 
@@ -129,13 +129,19 @@ async function viaHost(account: TwitterAccount, prepared: PreparedCall, onLive?:
   return { answer: called.answer as unknown as TwitterSessionAnswer, refreshed: refreshedOf(prepared) }
 }
 
-export function runTwitterEngine(account: TwitterAccount, request: TwitterEngineSpec): Promise<TwitterEngineRun> {
+export function isTwitterWait(event: unknown): event is TwitterWait {
+  return (event as TwitterWait | null)?.type === 'waiting'
+}
+
+export function runTwitterEngine(account: TwitterAccount, request: TwitterEngineSpec, onWait?: (wait: TwitterWait) => void): Promise<TwitterEngineRun> {
   return timedEngine(`engine twitter ${String(request.action ?? '')}`.trim(), { account: account.accountName }, async (trace) => {
     const routed = engineRoute(account)
     if (!routed.ok) return { answer: { ok: false, code: routed.code, detail: routed.detail }, refreshed: null }
     const prepared = prepareCall(account, request, trace, routed.route)
     try {
-      return (await viaHost(account, prepared)) ?? spawnPrepared(prepared)
+      return (await viaHost(account, prepared, (event) => {
+        if (isTwitterWait(event)) onWait?.(event)
+      })) ?? spawnPrepared(prepared)
     } finally {
       rmSync(prepared.dir, { recursive: true, force: true })
     }
