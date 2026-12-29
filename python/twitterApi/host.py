@@ -88,6 +88,8 @@ class Host:
         self.writers: set[asyncio.StreamWriter] = set()
         self.port = 0
         self.serial = asyncio.Lock()
+        self.running: tuple[str, float] | None = None
+        self.waiting = 0
         self.watches: dict[str, asyncio.Task[Any]] = {}
 
     def record(self) -> None:
@@ -135,6 +137,25 @@ class Host:
             if self.watches.get(action) is run:
                 self.watches.pop(action, None)
 
+    def say_waiting(self) -> None:
+        if self.running is None:
+            return
+        behind, since = self.running
+        e.live_line({"type": "waiting", "behind": behind, "runningSeconds": int(time.time() - since), "ahead": self.waiting})
+
+    async def take_turn(self, action: str) -> None:
+        self.say_waiting()
+        self.waiting += 1
+        try:
+            await self.serial.acquire()
+        finally:
+            self.waiting -= 1
+        self.running = (action, time.time())
+
+    async def end_turn(self) -> None:
+        self.running = None
+        self.serial.release()
+
     async def answer(self, spec: dict[str, Any], writer: asyncio.StreamWriter, reader: asyncio.StreamReader | None = None) -> dict[str, Any]:
         if spec.get("account") != self.account:
             return {"ok": False, "code": "xSessionHostRefused", "detail": f"this X session is {self.account}'s, not {spec.get('account')}'s"}
@@ -152,11 +173,15 @@ class Host:
                     self.watching -= 1
                     self.look.set()
             with timing.span("host.queue", active=self.active - 1):
-                await self.serial.acquire()
+                await self.take_turn(str(spec.get("action")))
+            hold = e.Hold()
+            hold.add(self.end_turn)
+            held = e.HOLD.set(hold)
             try:
                 return timing.attach(await e.run(spec))
             finally:
-                self.serial.release()
+                e.HOLD.reset(held)
+                await hold.let_go()
         finally:
             self.active -= 1
             e.LIVE_WRITER.reset(token)

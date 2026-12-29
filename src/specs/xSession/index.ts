@@ -27,6 +27,10 @@ export const xSession = {
       { kind: 'symbol', file: ENGINE, name: 'AccountLock' },
       { kind: 'string', file: ENGINE, includes: 'engine.lock' },
       { kind: 'string', file: ENGINE, includes: 'accountBusy' },
+      { kind: 'symbol', file: ENGINE, name: 'Hold' },
+      { kind: 'symbol', file: ENGINE, name: 'let_others_through' },
+      { kind: 'symbol', file: HOST, name: 'say_waiting' },
+      { kind: 'symbol', file: SESSION, name: 'isTwitterWait' },
     ],
     'REQ-XSESSION-04': [
       { kind: 'value', file: ENGINE, name: 'SPACING_SECONDS', equals: [4, 11] },
@@ -91,7 +95,7 @@ export const xSession = {
   rubrics: {
     'REQ-XSESSION-01': noul('Does client_for make the twikit Client without passing any proxy, and does runTwitterEngine write an engine spec that carries no proxy?'),
     'REQ-XSESSION-02': noul('Does the twikit Client set self.http to a curl_cffi AsyncSession whose impersonate defaults to IMPERSONATE and whose allow_redirects defaults to False?'),
-    'REQ-XSESSION-03': noul('Does run take the AccountLock for every action that is not in UNLOCKED before it calls run_locked, hold it until run_locked returns, and return accountBusy without calling run_locked when AccountBusy is raised?'),
+    'REQ-XSESSION-03': noul('Does run take the AccountLock for every action that is not in UNLOCKED before it calls run_locked, hold it until run_locked returns, except that web_client calls let_others_through after it saves the signed-in page and before it downloads scripts, and return accountBusy without calling run_locked when AccountBusy is raised; and does take_turn in host.py send a waiting line naming the running action before it waits?'),
     'REQ-XSESSION-04': noul('Does spacing_wait draw the gap from READ_SPACING_SECONDS when the action is in READS and from SPACING_SECONDS otherwise, does run sleep that long inside the lock before the call, and does it call mark_call after the call even when the call fails?'),
     'REQ-XSESSION-05': noul('Does run_locked call keep_transaction after the call, and does restore_transaction return False without restoring when the saved state is older than TRANSACTION_SECONDS; and when act raises NotFound, does act_rekeyed run it once more on a new key only for an action in READS whose key was restored or saved over REKEY_SECONDS ago, and raise otherwise?'),
     'REQ-XSESSION-06': noul('Does main send every spec that is not a governorStatus request through host.call, and run it inline with run only when LOG_TWITTER_HOST is inline?'),

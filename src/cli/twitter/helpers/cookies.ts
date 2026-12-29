@@ -9,6 +9,7 @@ import { AccountStoreError } from "../../../accounts/store/index.ts";
 import { shouldPrompt } from "../../launch/helpers/index.ts";
 import type { LaunchTTY } from "../../launch/helpers/index.ts";
 import { parseArgs, parserSpecOf, refuse, refuseError, refuseInput } from "../../runner/helpers/index.ts";
+import { saysWaiting } from "./account.ts";
 import type { Command, CommandInput } from "../../runner/types.ts";
 
 export const COOKIES_USAGE = [
@@ -96,7 +97,7 @@ export const cookiesCommand: Command = {
       const cookies = { auth_token: authToken, ct0, twid };
       const probe = toFacebookAccount({ id: found?.id ?? "new", accountName: handle, name: handle, platform: "TWITTER", cookies } as SocialAccountRow);
       context.err(`@${handle}: checking the cookies with X on the direct-API engine before saving`);
-      const run = await context.directTwitter(probe, { action: "ping" });
+      const run = await context.directTwitter(probe, { action: "ping" }, saysWaiting(context, probe.accountName));
       if (!run.answer.ok || run.answer.loginState !== "loggedIn") {
         prompts.cancel("X didn't accept those cookies. Nothing saved.");
         return refuse("twitter cookies save", "twitterCookiesRefused", `${run.answer.code ?? "notLoggedIn"}${run.answer.loginState ? ` (${run.answer.loginState})` : ""}`);

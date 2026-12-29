@@ -243,6 +243,32 @@ class AccountLock:
         self.handle.close()
 
 
+class Hold:
+    def __init__(self) -> None:
+        self.releases: list[Any] = []
+
+    def add(self, release: Any) -> None:
+        self.releases.append(release)
+
+    async def let_go(self) -> None:
+        if not self.releases:
+            return
+        release = self.releases.pop()
+        try:
+            await release()
+        finally:
+            await self.let_go()
+
+
+HOLD: contextvars.ContextVar[Hold | None] = contextvars.ContextVar("accountHold", default=None)
+
+
+async def let_others_through() -> None:
+    hold = HOLD.get()
+    if hold is not None:
+        await hold.let_go()
+
+
 SESSIONS: dict[str, Any] = {}
 
 
@@ -1670,6 +1696,7 @@ async def web_client(client: Any, spec: dict[str, Any]) -> dict[str, Any]:
     home = await client.http.request("GET", "https://x.com/home", headers=page_headers)
     html = home.text
     (folder / "home.html").write_text(html, encoding="utf-8")
+    await let_others_through()
     scripts = sorted(set(re.findall(r"https://abs\.twimg\.com/[^\"'\s]+?\.js", html)))
     chunks = sorted(url for name, url in chunk_urls_of(html).items() if LIVE_CHUNKS.search(name))
     scripts = scripts + [url for url in chunks if url not in scripts]
@@ -2582,17 +2609,25 @@ async def run(spec: dict[str, Any]) -> dict[str, Any]:
             await lock.__aenter__()
     except AccountBusy as e:
         return {"ok": False, "code": "accountBusy", "detail": str(e)}
+    hold = HOLD.get() or Hold()
+    token = HOLD.set(hold)
+    hold.add(lock.__aexit__)
+
+    async def mark() -> None:
+        mark_call(account)
+
     try:
         wait = spacing_wait(account, action=action)
         if wait:
             with timing.span("spacing", seconds=round(wait, 2)):
                 await asyncio.sleep(wait)
-        try:
-            return await run_locked(spec, cookies, action, account)
-        finally:
-            mark_call(account)
+        hold.add(mark)
+        return await run_locked(spec, cookies, action, account)
     finally:
-        await lock.__aexit__()
+        try:
+            await hold.let_go()
+        finally:
+            HOLD.reset(token)
 
 
 async def run_locked(spec: dict[str, Any], cookies: dict[str, str], action: str, account: str) -> dict[str, Any]:

@@ -24,7 +24,7 @@ Checked by: code and SubQ
 
 ### REQ-XSESSION-03: One call per account at a time
 
-Every X call except the X Chat watch takes the account's `engine.lock` before it acts, and holds it until the call is done. A call that waits more than 15 minutes for the lock is refused with `accountBusy` and sends nothing. Rule 104.
+Every X call except the X Chat watch takes the account's `engine.lock` before it acts, and holds it until the call is done. `webClient` is the one call that lets go early: `web_client` calls `let_others_through` once the signed-in page is saved, which marks the call for the spacing and releases the lock and the host's turn (`Hold`), so its script downloads don't hold other calls up. A call that waits more than 15 minutes for the lock is refused with `accountBusy` and sends nothing. A call that finds the host busy gets one `waiting` line at once with the action it waits behind, how many seconds that has run and how many calls are ahead (`say_waiting`), and the command prints it. Rule 104.
 
 Checked by: code and SubQ
 
@@ -90,7 +90,7 @@ Checked by: SubQ
 
 ### REQ-XSESSION-13: webClient writes X's live operation table
 
-`log twitter session webClient` loads x.com/home through the account's one session, saves the page and its scripts, and writes X's live operation ids and feature switch values to `xOperations.json`. Rule 113.
+`log twitter session webClient` loads x.com/home through the account's one session, saves the page, lets other calls through, then saves the page's scripts and writes X's live operation ids and feature switch values to `xOperations.json`. Rule 113.
 
 Checked by: code and SubQ
 
