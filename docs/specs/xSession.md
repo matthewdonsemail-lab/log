@@ -38,6 +38,8 @@ Checked by: code and SubQ
 
 The client's transaction key is saved in `clientTransaction.json` after each call and restored by a new client while it is under 3 hours old, so X's home page and signer are not loaded again for every call. Rule 104.
 
+A key stops working when X ships a new signing script, and X then answers 404 with an empty message on the reads that check it (the followers list does; a profile or a person's posts don't). So when a read gets a 404 and `key_is_old` says the key was restored, or was made over 10 minutes ago (`REKEY_SECONDS`), `act_rekeyed` drops it and the read goes out once more on a new one, however long the session has been open. The second answer stands. A write is never sent again.
+
 Checked by: code and SubQ
 
 ## One session

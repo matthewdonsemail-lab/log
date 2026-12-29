@@ -124,6 +124,7 @@ def governor_status(account: str, writes_per_day: int | None = None) -> dict[str
 
 
 TRANSACTION_SECONDS = 3 * 3600
+REKEY_SECONDS = 600
 LOCK_WAIT_SECONDS = 900
 SPACING_SECONDS = (4.0, 11.0)
 READ_SPACING_SECONDS = (0.8, 2.5)
@@ -168,15 +169,26 @@ def forget_transaction(client: Any, account: str) -> None:
         pass
 
 
+def key_is_old(client: Any, account: str, now: float | None = None) -> bool:
+    if client.client_transaction.home_page_response == "restored":
+        return True
+    try:
+        saved = json.loads(transaction_path(account).read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return False
+    return (now or time.time()) - float(saved.get("savedAt") or 0) > REKEY_SECONDS
+
+
 async def act_rekeyed(client: Any, cookies: dict[str, str], spec: dict[str, Any], governor: Any = None) -> dict[str, Any]:
     from twikit.errors import NotFound
 
     try:
         return await act(client, cookies, spec, governor)
     except NotFound:
-        if spec.get("action") not in READS or client.client_transaction.home_page_response != "restored":
+        account = str(spec.get("account") or "")
+        if spec.get("action") not in READS or not key_is_old(client, account):
             raise
-        forget_transaction(client, str(spec.get("account") or ""))
+        forget_transaction(client, account)
         if governor is not None:
             governor.before_request(is_mutation=False, quiet=True)
         return await act(client, cookies, spec, governor)

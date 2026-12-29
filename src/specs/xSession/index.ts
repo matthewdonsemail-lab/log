@@ -39,6 +39,9 @@ export const xSession = {
       { kind: 'string', file: ENGINE, includes: 'clientTransaction.json' },
       { kind: 'symbol', file: ENGINE, name: 'restore_transaction' },
       { kind: 'symbol', file: ENGINE, name: 'keep_transaction' },
+      { kind: 'value', file: ENGINE, name: 'REKEY_SECONDS', equals: 600 },
+      { kind: 'symbol', file: ENGINE, name: 'key_is_old' },
+      { kind: 'symbol', file: ENGINE, name: 'act_rekeyed' },
     ],
     'REQ-XSESSION-06': [
       { kind: 'string', file: ENGINE, includes: 'LOG_TWITTER_HOST' },
@@ -90,7 +93,7 @@ export const xSession = {
     'REQ-XSESSION-02': noul('Does the twikit Client set self.http to a curl_cffi AsyncSession whose impersonate defaults to IMPERSONATE and whose allow_redirects defaults to False?'),
     'REQ-XSESSION-03': noul('Does run take the AccountLock for every action that is not in UNLOCKED before it calls run_locked, hold it until run_locked returns, and return accountBusy without calling run_locked when AccountBusy is raised?'),
     'REQ-XSESSION-04': noul('Does spacing_wait draw the gap from READ_SPACING_SECONDS when the action is in READS and from SPACING_SECONDS otherwise, does run sleep that long inside the lock before the call, and does it call mark_call after the call even when the call fails?'),
-    'REQ-XSESSION-05': noul('Does run_locked call keep_transaction after the call, and does restore_transaction return False without restoring when the saved state is older than TRANSACTION_SECONDS?'),
+    'REQ-XSESSION-05': noul('Does run_locked call keep_transaction after the call, and does restore_transaction return False without restoring when the saved state is older than TRANSACTION_SECONDS; and when act raises NotFound, does act_rekeyed run it once more on a new key only for an action in READS whose key was restored or saved over REKEY_SECONDS ago, and raise otherwise?'),
     'REQ-XSESSION-06': noul('Does main send every spec that is not a governorStatus request through host.call, and run it inline with run only when LOG_TWITTER_HOST is inline?'),
     'REQ-XSESSION-07': noul('When HOSTING is True, does client_for store the client in SESSIONS and return the held client for a later call whose auth_token cookie is the same?'),
     'REQ-XSESSION-08': noul('Does Host.serve take an AccountLock on host.lock before it starts its server, and return without serving when AccountBusy is raised?'),
