@@ -482,7 +482,7 @@ export async function runLogMap(input: unknown, ui: boolean, deps: LogMapDeps = 
   const context: ContextItem[] = await timed("logMap.context", () => contextFor(deps, searched ?? find ?? query, contextPeopleOf(found ?? map), contexts, found ?? map));
   const summary = { ...logMapSummary(map, grouping), ...(find && found ? { find, found: logMapSummary(found, grouping) } : {}), ...(searched ? { search: searched, conversations: hits?.hits.length ?? 0 } : {}), ...(contexts.length ? { relate: contexts.map((c) => c.block.summary ?? c.about) } : {}), context };
   const listed = contextText(context);
-  const dist = ui && map.counts.shown > 0 ? deps.kit() : null;
+  const dist = map.counts.shown > 0 ? deps.kit() : null;
   const routes = dist && (find || searched) ? await routesOf([...new Set([find ?? searched ?? "", ...contexts.filter((each) => each.block.view === "person").map((each) => each.about)].filter(Boolean))]) : [];
   if (!dist) {
     const told = `${logMapText(found ?? map, grouping)}${relateLine(contexts)}${listed ? `\n\n${listed}` : ""}`;
@@ -508,7 +508,8 @@ export async function runLogMap(input: unknown, ui: boolean, deps: LogMapDeps = 
   const view: LogMapView = { url, rev: find ? `${map.rev}:find:${find}` : map.rev, look: glassCardsRules(), ask: { ...(searched ? { search: searched } : find ? { find } : {}), ...(query ? { query } : {}), ...(limit ? { limit } : {}), ...(previews ? { previews: true } : {}), ...(from ? { from } : {}) }, search: new URL(url).search, ...timedSync("logMap.pack", () => packViewData({ map: timedSync("logMap.pictures", () => withPicturesInline(timedSync("logMap.cards", () => withDressedCards(withRouteCards(timedSync("logMap.contextCards", () => withContextCards(timedSync("logMap.voiceNotes", () => withVoiceNotes(kit, context, transcriptLookup(deps))), context)), routes))), deps.avatar)) }, inlineData), { inline: inlineData }) };
   const told = relateLine(contexts);
   const said = find && found ? `The log map is shown to the person with the ${found.counts.shown} ${found.counts.shown === 1 ? "item" : "items"} that match "${find}" gathered together and the rest dimmed. Say what they have in common in a sentence or two.` : map.counts.shown ? `The log map is shown to the person with ${map.counts.shown} of ${map.counts.total} items. Say what stands out in a sentence or two, not the counts again.` : "The log map is shown, and it is empty: log holds no notes, facts or described pictures yet.";
-  return { content: [{ type: "text", text: `${said}${told}${listed ? `\n\n${listed}` : ""}` }], structuredContent: { ...summary, drawn: true }, _meta: { [REPORT_VIEW_META_KEY]: view } };
+  const words = ui ? `${said}${told}${listed ? `\n\n${listed}` : ""}` : `${logMapText(found ?? map, grouping)}${told}${listed ? `\n\n${listed}` : ""}`;
+  return { content: [{ type: "text", text: words }], structuredContent: { ...summary, drawn: true }, _meta: { [REPORT_VIEW_META_KEY]: view } };
 }
 
 export async function readLogMapResource() {
