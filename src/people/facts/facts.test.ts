@@ -154,6 +154,9 @@ describe('person facts are events, read back with their source (REQ-FACTS-01..03
     expect(block).toContain('already promised')
     expect(scoreOf({ phrasing: 1, nearest: 1, notAiTell: 1, subqVoice: 1, answersThem: 1, convergence: 1 }, [block], 0.5).pass).toBe(false)
     expect(await repeatedPromise('fair, the market is rough right now', promises)).toBeNull()
+    const quick = [{ ...promises[0], text: 'i will add it shortly', quote: 'i will add it shortly' }]
+    expect(await repeatedPromise('it cant see the one you already have\nput them in a folder then add a rule\nthen run the check and that will show you', quick)).toBeNull()
+    expect((await repeatedPromise('yeah fair one\ni will add it soon', quick))?.fact.factId).toBe(promises[0].factId)
   })
 })
 

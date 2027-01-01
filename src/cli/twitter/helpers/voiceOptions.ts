@@ -148,7 +148,7 @@ export async function gradeOptions(context: CommandContext, input: { to: string;
     }
   }
   card ??= cardOfHandle(input.to);
-  const readings = await gateReadings(context, { to: input.to, said, guide: input.guide, card, hisHere, ...(evidence ? { evidence } : {}), ...(input.spoken ? { spoken: true } : {}), ...(input.publicReply ? { publicReply: true } : {}) }, input.options);
+  const readings = await gateReadings(context, { to: input.to, said, guide: input.guide, card, hisHere, contextGiven: input.said.trim() !== "", ...(evidence ? { evidence } : {}), ...(input.spoken ? { spoken: true } : {}), ...(input.publicReply ? { publicReply: true } : {}) }, input.options);
   if (!input.spoken) recordDrafts(input.options.filter((_, i) => !readings[i].owned), input.chat || input.to, lastId);
   const ranked = rankOptions(input.options, readings);
   for (const o of ranked) {

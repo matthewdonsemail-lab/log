@@ -407,6 +407,7 @@ export const voiceCommand: Command = {
     const to = parsed.flags["to"];
     const text = typeof parsed.flags["text"] === "string" ? parsed.flags["text"] : "";
     let said = typeof parsed.flags["context"] === "string" ? parsed.flags["context"].trim() : "";
+    const contextGiven = said !== "";
     const asked = typeof parsed.flags["with"] === "string" ? parsed.flags["with"].trim() : "";
     if (typeof to !== "string" || !to.trim()) return refuse("voice", "targetMissing", "--to names who the draft is for");
     const options = [...(Array.isArray(parsed.values["options"]) ? (parsed.values["options"] as string[]) : []), ...(text.trim() && Array.isArray(parsed.values["options"]) ? [text] : [])].map((o) => o.trim()).filter(Boolean);
@@ -444,7 +445,7 @@ export const voiceCommand: Command = {
         }
       }
       card ??= timedSync("voice.cardOfHandle", () => cardOfHandle(to));
-      const reading = await gateReading(context, { to, text, said, guide, card, hisHere, ...(evidence ? { evidence } : {}), ...(parsed.flags["spoken"] === true ? { spoken: true } : {}), ...(parsed.flags["publicReply"] === true ? { publicReply: true } : {}) });
+      const reading = await gateReading(context, { to, text, said, guide, card, hisHere, contextGiven, ...(evidence ? { evidence } : {}), ...(parsed.flags["spoken"] === true ? { spoken: true } : {}), ...(parsed.flags["publicReply"] === true ? { publicReply: true } : {}) });
       if (!parsed.flags["spoken"] && !reading.owned) recordDrafts([text], chat || to, null);
       if (reading.pass && text.trim()) recordPass(text, to, reading.voice);
       if (gated) recordVerdict(text, lastMessageIdOf(gated.platform, gated.account, chatWho(gated)), { pass: reading.pass, score: reading.score?.score ?? 0, threshold: reading.score?.threshold ?? 0, voice: reading.voice });
@@ -478,7 +479,7 @@ export async function rankedContext(platform: string, account: string, who: { co
   return (picked.includes(latest) || top < 2 ? picked : [...picked.slice(0, top - 1), latest]).sort((a, b) => a.at.localeCompare(b.at));
 }
 
-export type GateDraft = { to: string; text: string; said: string; guide: string; evidence?: VoiceEvidence; ranked?: RankedMoment[]; spoken?: boolean; room?: Room; card?: ConversationCard | null; publicReply?: boolean; leaveOut?: { id?: string; reply: string }; skipEverywhere?: boolean; hisHere?: readonly string[]; ownerWroteHere?: number };
+export type GateDraft = { to: string; text: string; said: string; guide: string; evidence?: VoiceEvidence; ranked?: RankedMoment[]; spoken?: boolean; room?: Room; card?: ConversationCard | null; publicReply?: boolean; leaveOut?: { id?: string; reply: string }; skipEverywhere?: boolean; hisHere?: readonly string[]; ownerWroteHere?: number; contextGiven?: boolean };
 
 export async function gateReading(context: CommandContext, draft: GateDraft): Promise<GateReading> {
   const [reading] = await gateReadings(context, draft, [draft.text]);
@@ -559,7 +560,7 @@ export async function gateReadings(context: CommandContext, draft: Omit<GateDraf
     const mine = owned[i];
     const convention = read && mine ? ownedConventions(read, ownLineSummary(mine)) : read;
     const strictPass = scored.pass && !local.notHere.length && (local.aiTells?.pass ?? true) && !convention?.flagged && (local.phrases?.pass ?? true) && local.scrambler.suspicious === 0;
-    const input = { ...scored, nobodyToAnswer: nobodyToAnswer({ room: draft.room }), scrambler: local.scrambler, notHere: local.notHere, nearestCosine: local.nearest?.cosine ?? null, convergence: converging[i].signal, theyWrote: theirLast.some((t) => t.trim().length > 0), ...(local.phrases ? { phrases: local.phrases } : {}), ...(local.aiTells ? { aiTells: local.aiTells } : {}), ...(convention ? { conventions: convention } : {}) };
+    const input = { ...scored, contextGiven: draft.contextGiven === true, nobodyToAnswer: nobodyToAnswer({ room: draft.room }), scrambler: local.scrambler, notHere: local.notHere, nearestCosine: local.nearest?.cosine ?? null, convergence: converging[i].signal, theyWrote: theirLast.some((t) => t.trim().length > 0), ...(local.phrases ? { phrases: local.phrases } : {}), ...(local.aiTells ? { aiTells: local.aiTells } : {}), ...(convention ? { conventions: convention } : {}) };
     const repeat = repeats[i];
     const score = scoreOf(signalsOf(input), [...hardBlocks(input, CONTEXT_PASS), ...(repeat ? [alreadyPromisedBlock(repeat)] : [])], threshold);
     return { ...scored, ...(repeat ? { alreadyPromised: { factId: repeat.fact.factId, quote: repeat.fact.quote, at: repeat.fact.validFrom, how: repeat.how } } : {}), ...(mine ? { owned: mine } : {}), notHere: local.notHere, ...(local.aiTells ? { aiTells: local.aiTells } : {}), ...(convention ? { conventions: convention } : {}), ...(local.phrases ? { phrases: local.phrases } : {}), scrambler: local.scrambler, ranked, ...(draft.room ? { room: draft.room } : {}), nearest: local.nearest, convergence: converging[i], strictPass, score, pass: score.pass };

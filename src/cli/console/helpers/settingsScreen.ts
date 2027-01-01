@@ -8,7 +8,7 @@ export function renderSettings(data: ConsoleSettings): string {
   const governors = data.governors.length
     ? renderTable(
         ["Platform", "Account", "Requests", "Writes", "This hour", "Cooldown"],
-        data.governors.map((g) => [g.platform, g.account, `${g.requests}/${data.requestsPerDay}`, `${g.writes}/${g.writesPerDay}`, String(g.hourRequests), g.cooldownSeconds ? `${Math.ceil(g.cooldownSeconds / 60)} min` : "-"]),
+        data.governors.map((g) => [g.platform, g.account, `${g.requests}/${g.requestsPerDay}`, `${g.writes}/${g.writesPerDay}`, String(g.hourRequests), g.cooldownSeconds ? `${Math.ceil(g.cooldownSeconds / 60)} min` : "-"]),
       )
     : "No account has a governor count yet.";
   return [

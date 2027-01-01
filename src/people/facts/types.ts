@@ -108,6 +108,8 @@ export const SCREEN_SETTING = 'LOG_FACTS_SCREEN'
 
 export const REPEAT_OVERLAP = 0.6
 
+export const REPEAT_LINE_WORDS = 3
+
 export const REPEAT_COSINE = 0.8
 
 export const FACT_LINE_CHARS = 140

@@ -27,7 +27,7 @@ from identity import accountRoute
 
 PLATFORM = "discord"
 LIBRARY = "vendor/endcord"
-WRITES: tuple[str, ...] = ("send", "delete", "react", "voice", "openDm", "friend", "room")
+WRITES: tuple[str, ...] = ("send", "delete", "react", "voice", "openDm", "friend", "room", "community")
 SEARCH_PAGE = 25
 
 
@@ -1283,7 +1283,165 @@ room = with_token(room_of)
 room_status = with_token(lambda token, spec: voiceRoom.status_of(log_home(), str(spec.get("account") or "account")))
 
 
-ACTIONS = {name: with_identity(action) for name, action in {"room": room, "roomStatus": room_status, "ping": ping, "chats": chats, "export": export, "read": read, "pictures": pictures, "faces": faces, "send": send, "delete": delete, "react": react, "openDm": open_dm, "friend": friend, "voice": voice, "watch": watch, "voiceNotes": voice_notes, "servers": servers, "members": members, "member": member, "channels": channels, "posts": posts, "search": search}.items()}
+CHANNEL_FIELDS = {"name": "name", "type": "type", "topic": "topic", "parent": "parent_id", "position": "position", "slowmode": "rate_limit_per_user", "overwrites": "permission_overwrites", "tags": "available_tags"}
+
+
+def live_channel(raw: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "id": str(raw["id"]),
+        "name": raw.get("name") or "",
+        "type": raw.get("type"),
+        "parentId": raw.get("parent_id"),
+        "topic": raw.get("topic"),
+        "slowmode": raw.get("rate_limit_per_user") or 0,
+        "overwrites": [{"id": str(o["id"]), "type": o.get("type"), "allow": str(o.get("allow") or "0"), "deny": str(o.get("deny") or "0")} for o in raw.get("permission_overwrites") or []],
+        "tags": raw.get("available_tags") or [],
+        "lastMessageId": raw.get("last_message_id"),
+        "position": raw.get("position") or 0,
+    }
+
+
+def format_rule(raw: dict[str, Any]) -> dict[str, Any]:
+    blocks = [a for a in raw.get("actions") or [] if a.get("type") == 1]
+    return {
+        "id": str(raw["id"]),
+        "name": raw.get("name") or "",
+        "enabled": bool(raw.get("enabled")),
+        "patterns": (raw.get("trigger_metadata") or {}).get("regex_patterns") or [],
+        "message": ((blocks[0].get("metadata") or {}).get("custom_message") or "") if blocks else "",
+        "exempt": [str(c) for c in raw.get("exempt_channels") or []],
+    }
+
+
+def own_posts_of(client: Any, channel: str, wanted: int) -> tuple[list[dict[str, Any]], dict[str, Any] | None]:
+    def mine(raw: list[dict[str, Any]], pinned: bool) -> list[dict[str, Any]]:
+        return [{"id": str(m["id"]), "text": m.get("content") or "", "pinned": pinned or bool(m.get("pinned"))} for m in raw if str((m.get("author") or {}).get("id")) == str(client.my_id) and m.get("type") == 0]
+
+    pins, refused = get_json(client, f"/api/v9/channels/{channel}/messages/pins?limit=50", f"the pins of channel {channel}")
+    if refused:
+        return [], refused
+    found = mine([p["message"] for p in pins.get("items") or []], True)
+    if len(found) >= wanted:
+        return found, None
+    recent, refused = get_json(client, f"/api/v9/channels/{channel}/messages?limit=50", f"channel {channel}")
+    if refused:
+        return [], refused
+    held = {p["id"] for p in found}
+    return found + [p for p in mine(recent, False) if p["id"] not in held], None
+
+
+def community_post_of(client: Any, do: str, channel: str, message: str, text: str) -> dict[str, Any]:
+    if do == "writePost":
+        sent = client.send_message(channel, text)
+        if not sent:
+            status, body = getattr(client, "last_answer", None) or (None, None)
+            said = (body.decode("utf-8", "replace") if isinstance(body, bytes) else str(body or "")).strip()[:300]
+            if status and status >= 400:
+                return send_refusal(status, said)
+            return {"ok": False, "code": "sendFailed", "detail": f"Discord didn't take the message in channel {channel}", "loginState": "loggedIn", "event": "dropped"}
+        return {"ok": True, "loginState": "loggedIn", "event": "sent", "post": {"channel": channel, "id": str(sent["id"]), "text": sent["content"], "pinned": False}}
+    method, path, body = ("PATCH", f"/api/v9/channels/{channel}/messages/{message}", json.dumps({"content": text})) if do == "editPost" else ("PUT", f"/api/v9/channels/{channel}/messages/pins/{message}", None)
+    data, status = client.request(method, path, body, {"Content-Type": "application/json"} if body else client.header)
+    if not status:
+        return {"ok": False, "code": "platformError", "detail": f"Discord didn't answer {do} on message {message}", "loginState": "unknown", "event": "dropped"}
+    if status not in (200, 204):
+        return refusal_of(status, data, f"{do} on message {message}")
+    return {"ok": True, "loginState": "loggedIn", "event": "sent", "post": {"channel": channel, "id": message, "text": text, "pinned": do == "pinPost"}}
+
+
+def community_shape_of(token: str, spec: dict[str, Any]) -> dict[str, Any]:
+    client, failed = open_client(token)
+    if failed:
+        return failed
+    guilds, refused = get_json(client, "/api/v9/users/@me/guilds", "/users/@me/guilds")
+    if refused:
+        return refused
+    wanted = str(spec.get("name") or "").strip().lower()
+    named = [g for g in guilds if str(g.get("name") or "").strip().lower() == wanted]
+    owned = [g for g in named if g.get("owner")]
+    if len(owned) != 1:
+        return {"ok": True, "loginState": "loggedIn", "owned": len(owned), "others": len(named) - len(owned), "server": None}
+    raw, refused = get_json(client, f"/api/v9/guilds/{owned[0]['id']}/channels", f"the channels of {owned[0].get('name')}")
+    if refused:
+        return refused
+    rules: list[dict[str, Any]] = []
+    if spec.get("rules"):
+        rules, refused = get_json(client, f"/api/v9/guilds/{owned[0]['id']}/auto-moderation/rules", f"the AutoMod rules of {owned[0].get('name')}")
+        if refused:
+            return refused
+    posts: dict[str, list[dict[str, Any]]] = {}
+    for c in raw:
+        wanted_posts = (spec.get("posts") or {}).get(c.get("name"))
+        if wanted_posts and c.get("type") in (0, 5) and c.get("last_message_id"):
+            posts[str(c["id"])], refused = own_posts_of(client, str(c["id"]), int(wanted_posts))
+            if refused:
+                return refused
+    return {"ok": True, "loginState": "loggedIn", "owned": 1, "others": len(named) - 1, "server": {"posts": posts, "rules": [format_rule(r) for r in rules], "id": str(owned[0]["id"]), "name": owned[0].get("name"), "hasIcon": bool(owned[0].get("icon")), "channels": [live_channel(c) for c in raw]}}
+
+
+def community_of(token: str, spec: dict[str, Any]) -> dict[str, Any]:
+    do = str(spec.get("do") or "")
+    server = str(spec.get("server") or "")
+    channel = str(spec.get("channel") or "")
+    body = {wire: spec["body"][ours] for ours, wire in CHANNEL_FIELDS.items() if ours in (spec.get("body") or {})}
+    if do in ("writePost", "editPost", "pinPost"):
+        message, text = str(spec.get("message") or ""), str(spec.get("text") or "").strip()
+        if not channel.isdigit() or not text or (do != "writePost" and not message.isdigit()):
+            return {"ok": False, "code": "sendInvalid", "detail": f"{do} needs a channel, its text and, to edit or pin, the message", "loginState": "unknown"}
+        client, failed = open_client(token)
+        return failed or community_post_of(client, do, channel, message, text)
+    rule = str(spec.get("rule") or "")
+    rule_body = {"name": spec.get("name"), "event_type": 1, "trigger_type": 1, "trigger_metadata": {"keyword_filter": [], "regex_patterns": spec.get("patterns"), "allow_list": []}, "actions": [{"type": 1, "metadata": {"custom_message": spec.get("message")}}], "enabled": True, "exempt_channels": spec.get("exempt") or [], "exempt_roles": []}
+    if rule:
+        rule_body.pop("trigger_type")
+    calls = {
+        "setFormat": ("PATCH" if rule else "POST", f"/api/v9/guilds/{server}/auto-moderation/rules" + (f"/{rule}" if rule else ""), rule_body, server.isdigit() and (not rule or rule.isdigit()) and bool(spec.get("name") and spec.get("patterns") and spec.get("message"))),
+        "makeServer": ("POST", "/api/v9/guilds", {"name": spec.get("name"), "icon": None, "channels": [{"id": "1", **body}], "system_channel_id": None}, bool(spec.get("name") and body.get("name"))),
+        "setIcon": ("PATCH", f"/api/v9/guilds/{server}", {"icon": spec.get("icon")}, server.isdigit() and str(spec.get("icon") or "").startswith("data:image/")),
+        "orderChannels": ("PATCH", f"/api/v9/guilds/{server}/channels", spec.get("order"), server.isdigit() and bool(spec.get("order"))),
+        "removeChannel": ("DELETE", f"/api/v9/channels/{channel}", None, channel.isdigit()),
+        "addChannel": ("POST", f"/api/v9/guilds/{server}/channels", body, server.isdigit() and bool(body.get("name"))),
+        "editChannel": ("PATCH", f"/api/v9/channels/{channel}", body, channel.isdigit() and bool(body)),
+    }
+    method, path, sent, complete = calls.get(do, ("", "", {}, False))
+    if not complete:
+        return {"ok": False, "code": "sendInvalid", "detail": f"community {do or 'with no action'} is missing what it needs", "loginState": "unknown"}
+    client, failed = open_client(token)
+    if failed:
+        return failed
+    where = f"{do} {spec.get('name') or body.get('name') or channel or server}"
+    data, status = client.request(method, path, json.dumps(sent, separators=(",", ":")) if sent else None, {"Content-Type": "application/json"} if sent else client.header)
+    if not status:
+        return {"ok": False, "code": "platformError", "detail": f"Discord didn't answer {where}: whether it landed is unknown, so look before running it again", "loginState": "unknown", "event": "dropped"}
+    if status not in (200, 201, 204):
+        said = data.decode("utf-8", "replace") if isinstance(data, bytes) else str(data or "")
+        if "captcha" in said:
+            return {"ok": False, "code": "captchaRequired", "detail": f"Discord asked for a captcha before {where}: the owner does this one in the app; nothing retried (rule 94)", "loginState": "loggedIn", "httpStatus": status, "event": "throttled"}
+        said = said[:1500]
+        return {**refusal_of(status, data, where), "detail": f"Discord answered {status} to {where}: {said}; nothing is retried (rule 94)"}
+    if do == "orderChannels":
+        return {"ok": True, "loginState": "loggedIn", "event": "sent", "order": spec.get("order")}
+    answer = json.loads(data)
+    if do == "removeChannel":
+        return {"ok": True, "loginState": "loggedIn", "event": "deleted", "removed": channel}
+    if do == "setFormat":
+        return {"ok": True, "loginState": "loggedIn", "event": "sent", "rule": format_rule(answer)}
+    if do in ("addChannel", "editChannel"):
+        return {"ok": True, "loginState": "loggedIn", "event": "sent", "channel": live_channel(answer)}
+    channels = []
+    if do == "makeServer":
+        channels = [live_channel(c) for c in answer.get("channels") or []]
+        if not channels:
+            raw, refused = get_json(client, f"/api/v9/guilds/{answer['id']}/channels", f"the channels of {answer.get('name')}")
+            channels = [] if refused else [live_channel(c) for c in raw]
+    return {"ok": True, "loginState": "loggedIn", "event": "sent", "server": {"id": str(answer["id"]), "name": answer.get("name"), "hasIcon": bool(answer.get("icon")), "channels": channels}}
+
+
+community = with_token(community_of)
+community_shape = with_token(community_shape_of)
+
+
+ACTIONS = {name: with_identity(action) for name, action in {"community": community, "communityShape": community_shape, "room": room, "roomStatus": room_status, "ping": ping, "chats": chats, "export": export, "read": read, "pictures": pictures, "faces": faces, "send": send, "delete": delete, "react": react, "openDm": open_dm, "friend": friend, "voice": voice, "watch": watch, "voiceNotes": voice_notes, "servers": servers, "members": members, "member": member, "channels": channels, "posts": posts, "search": search}.items()}
 
 
 if __name__ == "__main__":

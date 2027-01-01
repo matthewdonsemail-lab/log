@@ -27,7 +27,7 @@ Loads the layout around a group's discussion tab (`GroupsCometDiscussionLayoutRo
 
 ## What our machine does with it
 
-Nothing. `groupJoin` decides from the group page's HTML and its snapshot (`readJoinOptions`, `readGroupPage`), not from this request; it is only named in a domain test (`facebookClient.test.ts`).
+Nothing. `groupJoin` decides from the group page's HTML and its snapshot (`readJoinOptions`, `readGroupPage`), not from this request.
 
 ## What can go wrong
 

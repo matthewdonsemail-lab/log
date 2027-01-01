@@ -11,12 +11,12 @@ describe('one calibrated voice score over the signals the gate already has', () 
   })
 
   test('each signal maps to 0..1 and a missing one is left out, its weight shared by the rest', () => {
-    const signals = signalsOf({ ...base, phrases: { familiarity: 0.4, floor: 0.2, median: 0.5 }, notHere: ['commas'], nearestCosine: 0.55, aiTells: { score: 0.7, p50: 0.6, p99: 0.8, hits: [], closest: [{}] } })
+    const signals = signalsOf({ ...base, inContext: 0.6, phrases: { familiarity: 0.4, floor: 0.2, median: 0.5 }, notHere: ['commas'], nearestCosine: 0.55, aiTells: { score: 0.7, p50: 0.6, p99: 0.8, hits: [], closest: [{}] } })
     expect(signals.phrasing).toBeCloseTo(0.8 - 0.15, 6)
     expect(signals.nearest).toBeCloseTo(0.5, 6)
     expect(signals.notAiTell).toBeCloseTo(0.5, 6)
     expect(signals.subqVoice).toBeCloseTo(0.9, 6)
-    expect(signals.answersThem).toBeCloseTo(0.9, 6)
+    expect(signals.answersThem).toBeCloseTo(0.6, 6)
     const score = scoreOf({ ...signals, nearest: null }, [], 0.7)
     expect(score.rows.find((r) => r.signal === 'nearest')).toMatchObject({ value: null, weight: 0, contribution: 0 })
     expect(score.rows.reduce((a, r) => a + r.weight, 0)).toBeCloseTo(1, 6)
@@ -34,7 +34,25 @@ describe('one calibrated voice score over the signals the gate already has', () 
     expect(signalsOf({ ...fresh, nearestCosine: 0.99, conventions: { value: 0.9 } }).nearest).toBe(1)
     expect(signalsOf({ ...fresh, conventions: { value: 0.1 } }).nearest).toBe(0)
     expect(signalsOf({ ...fresh, conventions: { value: null } }).nearest).toBe(0)
-    expect(signalsOf({ ...fresh, answerRequired: true, conventions: { value: 0.9 } }).nearest).toBe(0)
+    expect(signalsOf({ ...fresh, answerRequired: true, inContext: 0.5, conventions: { value: 0.9 } }).nearest).toBe(0)
+  })
+
+  test('an answer in his voice that answers them is not marked down for a subject he never wrote about', () => {
+    const technical = { ...base, inContext: 1, nearestCosine: 0.31, conventions: { value: 0.3, flagged: false } }
+    expect(signalsOf(technical).nearest).toBeNull()
+    expect(signalsOf({ ...technical, answerRequired: false, contextGiven: true }).nearest).toBeNull()
+    expect(signalsOf({ ...technical, voice: 0.1, friendLike: 0.1, toThem: 0.1 }).nearest).not.toBeNull()
+    expect(signalsOf({ ...technical, conventions: { value: 0.3, flagged: true } }).nearest).not.toBeNull()
+    expect(signalsOf({ ...technical, inContext: 0.4 }).nearest).not.toBeNull()
+  })
+
+  test('with what they said given, whether it answers them counts, and one about something else is blocked', () => {
+    const given = { ...base, answerRequired: false, contextGiven: true }
+    expect(signalsOf(given).answersThem).toBeCloseTo(0.9, 6)
+    expect(signalsOf({ ...given, nobodyToAnswer: true }).answersThem).toBeNull()
+    expect(hardBlocks({ ...given, inContext: 0.1 })[0]).toContain('not about what they said')
+    expect(hardBlocks({ ...given, contextGiven: false, inContext: 0.1 })).toEqual([])
+    expect(hardBlocks({ ...given, inContext: 0.5 })).toEqual([])
   })
 
   test('the hard blocks fail a draft whatever its score: never-said, watermark, an ask in a first message', () => {

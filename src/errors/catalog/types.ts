@@ -1122,7 +1122,7 @@ export const ERROR_CATALOG = {
     raisedIn: ['discord/chat'],
     publish: 'blocked',
     monitor: 'blocked',
-    action: "Say it in two lines or fewer and send it again."
+    action: "Say it in five lines or fewer and send it again."
   },
   channelAnswerRepeats: {
     layer: 'account',

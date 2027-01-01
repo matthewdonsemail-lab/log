@@ -43,7 +43,7 @@ flowchart TD
 - **A whole server** is listed by leaving the channel out. Prefer one channel unless the owner said the server.
 - **Looking through the rooms.** `discordAwayLook` { account } reads each listed room once and gives back who answered the owner there and which questions are still open, with how old each is and what others already said. Answer the people who answered him first. Then at most one open question per look, and only one he can really help with from what he has said before: skip chatter, and skip a question someone already answered well.
 - **A look every 20 minutes is enough.** Where the agent can follow a timer it runs the look on each tick; elsewhere it runs it when it is next woken. A refused read, a 429 or a challenge stops the look and every later look on that account: the timer is not armed again, nothing is retried, and looks start again only when the owner says to go on (rule 94).
-- **Answering still follows the server reply play**: one person at a time, as a Discord reply, voice-checked, two lines at most, never an offer in a channel. See [Replying in a Discord server channel](serverReply.md).
+- **Answering still follows the server reply play**: one person at a time, as a Discord reply, voice-checked, five lines at most, never an offer in a channel. See [Replying in a Discord server channel](serverReply.md).
 
 ## Related
 

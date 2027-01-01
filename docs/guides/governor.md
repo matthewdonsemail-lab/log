@@ -28,7 +28,7 @@ From `skills/governor/SKILL.md`.
 
 ## governor
 
-Every platform account has a governor: it counts each request the account sends (500 a day), its writes (X 240, Discord 120, LinkedIn 10, the rest 40) and this hour's requests, and refuses with `governorBlocked` once the day's count is spent. The count lives in the account's `governor_state.json`, which the engine reads before every call.
+Every platform account has a governor: it counts each request the account sends (500 a day, Discord 1000), its writes (X 240, Discord 240, LinkedIn 10, the rest 40) and this hour's requests (120 an hour, Discord 1000), and refuses with `governorBlocked` once the day's or the hour's count is spent. The count lives in the account's `governor_state.json`, which the engine reads before every call.
 
 ### The loop
 

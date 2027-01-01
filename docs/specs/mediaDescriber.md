@@ -22,7 +22,7 @@ Checked by: code and SubQ
 
 ### REQ-MEDIA-03: Each description is labelled and embedded, with a fallback
 
-Each image is described with one prompt (what is in it, its text word for word, what it means or the joke). `describeWith` asks an ordered list of describers and takes the first answer; one that throws or answers empty is passed over for the next. The description is labelled with its kind (`image: …`) and stored on its row with the model and every provider tried. Its `jina-embeddings-v5-omni-small` vector is stored in the .db's embeddings. An item whose file is missing and has no kept preview is marked failed with why.
+Each image is described with one prompt (what is in it, its text word for word, what it means or the joke). A long thin one, like a one-line error, is given black edges until it is no more than twice as long as it is high (`sidesToAdd`), because the model reads no words in a strip. Its words are then read on their own with `WORDS_PROMPT`, in full-size pieces that overlap (`tilesOf`, at most 8), because a big picture shrunk to fit loses its small text; they end the description after `words in it:`, and a picture with none gets no such line. `describeWith` asks an ordered list of describers and takes the first answer; one that throws or answers empty is passed over for the next. The description is labelled with its kind (`image: …`) and stored on its row with the model and every provider tried. Its `jina-embeddings-v5-omni-small` vector is stored in the .db's embeddings. An item whose file is missing and has no kept preview is marked failed with why.
 
 Checked by: code and SubQ
 

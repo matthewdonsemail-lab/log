@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { toolsFromCommands } from '../../mcp/server/helpers/toolsFromCommands'
 import { COMMANDS } from '../../cli/runner/index'
+import { governorDailyCap, governorHourlyCap } from '../governor/helpers/index'
 import { commandEngine, directGate, engineContext, engineLine, localEngineStates, outcomeOf, writeLocalSession, writesPerDayOf } from './index'
 import type { FacebookAccount } from '../../platformKit/socialAccount/index'
 
@@ -64,11 +65,17 @@ describe('the hook context comes from each account folder', () => {
     expect(text).toContain('a2: session not read yet, 12/500 requests, 1/40 writes today, PAUSED 10 min')
   })
 
-  test('discord gets 120 writes a day, every other platform 40, and the hook says each one', () => {
-    expect(writesPerDayOf('discord')).toBe(120)
+  test('discord gets 240 writes and 1000 requests a day, every other platform 40 and 500, and the hook says each one', () => {
+    expect(writesPerDayOf('discord')).toBe(240)
+    expect(governorDailyCap('discord', {})).toBe(1000)
+    expect(governorDailyCap('reddit', {})).toBe(500)
+    expect(governorDailyCap('discord', { FBK_GOVERNOR_DAILY: '50' })).toBe(50)
+    expect(governorHourlyCap('discord', {})).toBe(1000)
+    expect(governorHourlyCap('reddit', {})).toBe(120)
+    expect(governorHourlyCap('discord', { FBK_GOVERNOR_HOURLY: '30' })).toBe(30)
     expect(writesPerDayOf('reddit')).toBe(40)
     const now = new Date('2026-10-25T10:00:00Z')
-    const text = engineContext([{ account: 'discord d1', writesPerDay: writesPerDayOf('discord'), sessionState: 'loggedIn', checkedAt: null, day: '2026-10-25', today: 50, mutations: 45, cooldownSeconds: 0, softBlocks: 0 }], now)
-    expect(text).toContain('discord d1: session loggedIn, 50/500 requests, 45/120 writes today')
+    const text = engineContext([{ account: 'discord d1', writesPerDay: writesPerDayOf('discord'), requestsPerDay: governorDailyCap('discord', {}), sessionState: 'loggedIn', checkedAt: null, day: '2026-10-25', today: 50, mutations: 45, cooldownSeconds: 0, softBlocks: 0 }], now)
+    expect(text).toContain('discord d1: session loggedIn, 50/1000 requests, 45/240 writes today')
   })
 })

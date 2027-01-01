@@ -83,11 +83,6 @@ log facebook read group --account <a> --group <url|id> [--scrolls <n>] [--commen
 
 The client lives in `src/facebook/group/read/client.ts` (`readStateOf` before a read).
 
-## Tests
-
-- `src/facebook/group/read/readMachine.test.ts`: a first read, reaching the cursor, a gap, a checkpoint, `--live` with a failed post, the comment targets, and reading twice (the second adds nothing, and a stopped read leaves the cursor alone).
-- `src/cli/read/read.test.ts`: the command end to end, using recorded step folders.
-
 ## Still to do
 
 - A full live run end to end, read with rea before anything is changed.

@@ -10,7 +10,7 @@ How many times an account may write on its platform in a day, how the owner can 
 
 ### REQ-BUDGET-01: Each platform has its own daily write budget
 
-An X account makes up to 240 writes a day, a Discord account 120, a LinkedIn account 10, and every other platform 40. Rules 91, 96, 101, 102 and 122.
+An X account makes up to 240 writes a day, a Discord account 240, a LinkedIn account 10, and every other platform 40. An account makes up to 500 requests of any kind a day, and a Discord account 1000 (`GOVERNOR_DAILY_CAPS`). It makes up to 120 of them an hour, and a Discord account 1000 (`GOVERNOR_HOURLY_CAPS`). The owner raised all three Discord caps on 2027-01-01, when its agents began answering in server channels. Rules 91, 96, 101, 102 and 122.
 
 Checked by: code and SubQ
 
@@ -22,7 +22,7 @@ Checked by: code and SubQ
 
 ### REQ-BUDGET-03: The governor's write cap is the platform's budget
 
-Each engine's governor takes the budget it was handed as its daily write cap. `FBK_GOVERNOR_MUTATION_DAILY` replaces it for a run only when it is set. Rule 91.
+Each engine's governor takes the budget it was handed as its daily write cap. `FBK_GOVERNOR_MUTATION_DAILY` replaces it for a run only when it is set. On the platform kit the daily request cap is handed over the same way (`requestsPerDay`), and `FBK_GOVERNOR_DAILY` replaces it. Rule 91.
 
 Checked by: code and SubQ
 

@@ -11,6 +11,8 @@ actions:
   - {tool: discordAwayStatus, kind: account, effect: read}
   - {tool: discordChannels, kind: account, effect: read}
   - {tool: discordChats, kind: account, effect: read}
+  - {tool: discordCommunity, kind: account, effect: write}
+  - {tool: discordCommunityLive, kind: account, effect: write}
   - {tool: discordDelete, kind: account, effect: write}
   - {tool: discordDeleteLive, kind: account, effect: write}
   - {tool: discordFriend, kind: account, effect: write}

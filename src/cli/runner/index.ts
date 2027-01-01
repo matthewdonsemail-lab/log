@@ -68,7 +68,7 @@ import { watchCommand } from "../watch/index.ts";
 import { dispatchWith, runWith } from "./client.ts";
 import type { Command, CommandContext } from "./types.ts";
 import { redditPostCommand, redditReadCommand, redditReplyCommand, redditSessionCommand, redditVoteCommand } from "../reddit/index.ts";
-import { discordAwayCommand, discordRoomCommand, discordChannelsCommand, discordChatsCommand, discordDeleteCommand, discordFriendCommand, discordPostsCommand, discordReadCommand, discordSearchCommand, discordSendCommand, discordServersCommand, discordSessionCommand, discordWatchCommand } from "../discord/index.ts";
+import { discordAwayCommand, discordCommunityCommand, discordRoomCommand, discordChannelsCommand, discordChatsCommand, discordDeleteCommand, discordFriendCommand, discordPostsCommand, discordReadCommand, discordSearchCommand, discordSendCommand, discordServersCommand, discordSessionCommand, discordWatchCommand } from "../discord/index.ts";
 import { linkedinConnectCommand, linkedinCookiesCommand, linkedinDeleteCommand, linkedinInboxCommand, linkedinPostsCommand, linkedinLikeCommand, linkedinMessageCommand, linkedinMessagesCommand, linkedinRepostCommand, linkedinPostCommand, linkedinSessionCommand, linkedinSuggestionsCommand } from "../linkedin/index.ts";
 import { slackChatsCommand, slackCookiesCommand, slackReadCommand, slackSendCommand, slackSessionCommand, slackWatchCommand, slackWorkspacesCommand } from "../slack/index.ts";
 import { instagramCommentCommand, instagramDmsCommand, instagramPostCommand, instagramProfileCommand, instagramSendCommand, instagramSessionCommand, instagramWatchCommand } from "../instagram/index.ts";
@@ -194,6 +194,7 @@ export const COMMANDS: Command[] = [
   discordChannelsCommand,
   discordAwayCommand,
   discordRoomCommand,
+  discordCommunityCommand,
   discordPostsCommand,
   discordSearchCommand,
   discordReadCommand,

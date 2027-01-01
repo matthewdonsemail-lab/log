@@ -40,6 +40,8 @@ export interface ToolInputs {
   discordAwayStatus: { account: string; json?: boolean }
   discordChannels: { account: string; server: string; json?: boolean }
   discordChats: { account: string; kind?: readonly string[]; name?: string; json?: boolean }
+  discordCommunity: { account: string; plan: string; approvedBy?: string; overGate?: boolean; json?: boolean }
+  discordCommunityLive: { account: string; plan: string; approvedBy: string; overGate?: boolean; json?: boolean; confirmLive: true; playHandle?: string }
   discordDelete: { account: string; channel: string; message: readonly string[]; approvedBy?: string; json?: boolean }
   discordDeleteLive: { account: string; channel: string; message: readonly string[]; approvedBy: string; json?: boolean; confirmLive: true; playHandle?: string }
   discordFriend: { account: string; userId: readonly string[]; approvedBy?: string; json?: boolean }
@@ -498,6 +500,8 @@ export interface LogMethods {
     awayStatus: Method<"discordAwayStatus">
     channels: Method<"discordChannels">
     chats: Method<"discordChats">
+    community: Method<"discordCommunity">
+    communityLive: Method<"discordCommunityLive">
     delete: Method<"discordDelete">
     deleteLive: Method<"discordDeleteLive">
     friend: Method<"discordFriend">
@@ -1016,6 +1020,8 @@ export const METHODS: Readonly<Record<ToolName, { path: string; json: boolean; c
   discordAwayStatus: { path: "discord.awayStatus", json: true, confirm: false },
   discordChannels: { path: "discord.channels", json: true, confirm: false },
   discordChats: { path: "discord.chats", json: true, confirm: false },
+  discordCommunity: { path: "discord.community", json: true, confirm: false },
+  discordCommunityLive: { path: "discord.communityLive", json: true, confirm: true },
   discordDelete: { path: "discord.delete", json: true, confirm: false },
   discordDeleteLive: { path: "discord.deleteLive", json: true, confirm: true },
   discordFriend: { path: "discord.friend", json: true, confirm: false },

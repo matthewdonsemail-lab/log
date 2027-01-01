@@ -217,7 +217,7 @@ function LocalSettings() {
               <tbody className="divide-y divide-slate-100">{data.governors.map((g) => <tr key={`${g.platform}:${g.account}`}>
                 <td className="px-4 py-2"><span className="inline-flex items-center gap-2 font-medium text-slate-700"><EventLogo platform={g.platform} />{platformLabel(g.platform)}</span></td>
                 <td className="px-4 py-2 font-semibold">{g.account}</td>
-                <td className="px-4 py-2"><UsageBar label="Requests today" used={g.requests} limit={data.requestsPerDay} /></td>
+                <td className="px-4 py-2"><UsageBar label="Requests today" used={g.requests} limit={g.requestsPerDay} /></td>
                 <td className="px-4 py-2"><UsageBar label="Writes today" used={g.writes} limit={g.writesPerDay} /></td>
                 <td className="px-4 py-2 tabular-nums">{g.hourRequests}</td>
                 <td className="px-4 py-2">{g.cooldownSeconds ? `${Math.ceil(g.cooldownSeconds / 60)} min` : '—'}</td>

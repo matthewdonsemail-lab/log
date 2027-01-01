@@ -31,11 +31,48 @@ A Discord server is not a group DM. A group DM is a private chat of a few people
 - **Skim a busy channel:** `discordRead` with `noMedia` reads text only. Without it, images are saved and voice notes transcribed first: most of a minute for 400 messages of "pennyserver #general".
 - **Never run a script over saved output.** When an answer isn't enough, the tool is missing a flag: add it, don't filter a dump.
 
+## Making or changing the owner's own server
+
+`discordCommunity` { account, plan } takes a plan file and makes the owner's own server match it. The dry run reads the server and lists each step; `discordCommunityLive` does them when the owner asked. The same file run again does only what differs, so a change to the server is a change to its plan.
+
+```yaml
+server: Pennyserver
+icon: ./icon.png
+channels:
+  - name: welcome
+    topic: what this is and where to start
+  - name: free-resources
+    category: Library
+    slowmode: 60
+    format: [title, description, link]
+  - name: help
+    topic: one message per problem
+    pinned: |
+      **the rules for this chat**
+      - one message per problem
+      - answer in a thread under it
+  - name: staff
+    hidden: true
+```
+
+- `hidden` keeps everyone but the owner out, `readOnly` means only the owner posts. Left out, what the server has is kept.
+- `slowmode` is the seconds someone waits between posts. `format` is the lines a post has to have, in order: the first line, the last line, and anything between. `link` can only be last. Discord's own AutoMod blocks any other post before it shows and tells the person the format, so it works with log off.
+- Neither touches the owner or people who manage the server, so the owner can't see a block by posting.
+- A format lists every other channel as exempt. After adding a channel in the app, put it in the plan and run the plan again, or the format applies there too.
+- `pinned` is one message or a list, posted as the owner and pinned. Change its text and the same message is edited. A message is found again by its first line, or else as the pinned one left over. `#channel` in it becomes a link.
+- `was` is the name a channel has now: it is renamed and keeps its messages. The channels are put in the order they are in the plan.
+- A live run that posts or edits a pinned message needs `overGate: true`, given only when the owner said their server's posts can go over the voice gate (rule 137).
+- `threads: false` stops people opening threads. Use it with `format`: Discord checks thread replies against the format too.
+- A channel changed to another kind is put away hidden as `<name>-old` and a new one takes its name. Once the owner confirms, `remove: [<name>-old]` at the top of the plan deletes it for good, only when it is empty.
+- Nothing else is deleted. A channel left out of the plan stays, and someone else's server is never touched.
+- Forums, announcement, stage and media channels go last, so a refusal there leaves the rest done. Discord may want the Community setting for them, which the owner turns on in the app.
+- If Discord stops answering while the server is being made, run `discordServers` before running it again, or there can be two.
+
 ## Hard boundaries
 
 1. Reading sends nothing. Answering in a server is [serverReply](../../docs/useCases/discord/serverReply.md); every send keeps its gates (rules 8, 94, 137).
 2. Every request counts on the account's governor. A 429 or a refusal stops the run and the account pauses; nothing retries (rule 94).
 3. A server channel, post or thread is named, never passed by its id (rule 154).
-4. A server is its owner's room. Its rules hold: no selling or promoting where the owner said not to.
+4. Someone else's server is its owner's room. Its rules hold: no selling or promoting where the owner said not to.
 
-Code: `python/discordApi/engine.py` (`servers_of`, `channels_of`, `posts_of`, `search_of`), `src/cli/discord/index.ts` (`discordServersCommand`, `discordChannelsCommand`, `discordPostsCommand`, `discordSearchCommand`). Plays: [forumPosts](../../docs/useCases/discord/forumPosts.md), [serverSearch](../../docs/useCases/discord/serverSearch.md), [serverReply](../../docs/useCases/discord/serverReply.md).
+Code: `python/discordApi/engine.py` (`servers_of`, `channels_of`, `posts_of`, `search_of`, `community_of`), `src/discord/community/`, `src/cli/discord/community/index.ts` (`discordCommunityCommand`), `src/cli/discord/index.ts` (`discordServersCommand`, `discordChannelsCommand`, `discordPostsCommand`, `discordSearchCommand`). Plays: [forumPosts](../../docs/useCases/discord/forumPosts.md), [serverSearch](../../docs/useCases/discord/serverSearch.md), [serverReply](../../docs/useCases/discord/serverReply.md).

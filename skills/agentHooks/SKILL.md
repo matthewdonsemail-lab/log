@@ -27,8 +27,8 @@ SessionStart fires on startup, resume, clear and compact; PostToolUse on Bash,
 PowerShell, Monitor and every `mcp__log__` tool (`TOOL_MATCHER`). The list itself,
 with why each hook is there, is `AGENT_HOOKS`.
 
-What each hook decides is pure and tested: `src/agentHooks/pageState` (`hookReply`),
-`src/agentHooks/liveLog` (`liveLogVerdict`), `src/agentHooks/agentHooks.test.ts`.
+What each hook decides is pure: `src/agentHooks/pageState` (`hookReply`),
+`src/agentHooks/liveLog` (`liveLogVerdict`).
 The known states and their resolvers are `PAGE_STATES` in
 `src/browser/flow/helpers/pageState.ts`, and each one's resolver as a ready
 tool call is `RESOLVE_CALLS` (`{ tool, input }`, a click's ref read from the
@@ -77,7 +77,7 @@ never through `tail`/`head` (the PreToolUse hook refuses it).
 
 ## The check
 
-`bun run check:agentHooks` (lefthook pre-commit and pre-push) refuses a commit
+`bun run check:agentHooks` (in `check:gates`, which CI runs) fails
 when the hooks, the CLI and the MCP tools drift apart: what it checks is in the
 spec, [Agent hooks](../../docs/specs/agentHooks.md). It also refuses a
 `.mcp.json` or a server name that differ from `MCP_SERVER_NAME`. Hook scripts

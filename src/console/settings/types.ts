@@ -3,6 +3,7 @@ export interface ConsoleGovernor {
   account: string;
   day: string | null;
   requests: number;
+  requestsPerDay: number;
   writes: number;
   writesPerDay: number;
   hourRequests: number;

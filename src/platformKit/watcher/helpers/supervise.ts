@@ -1,3 +1,4 @@
+import { governorDailyCap } from "../../../directApi/governor/helpers/index.ts";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { platformStateRoot, twitterStateRoot } from "../../../directApi/engine/index.ts";
@@ -48,7 +49,7 @@ export function localSuperviseDeps(given: string, asked = false): SuperviseDeps 
   const repo = liveRepoOf(given);
   return {
     accounts: signedInAccounts,
-    coolingDown: (platform, account) => coolingDown(stateRootOf(platform), account) || (!asked && restartWaits(platform, account)),
+    coolingDown: (platform, account) => coolingDown(stateRootOf(platform), account, new Date(), governorDailyCap(platform)) || (!asked && restartWaits(platform, account)),
     start: (platform, account) => startWatcher(platform, account, repo),
     replaceHung: (platform, accounts) => replaceHungOwners(platform, accounts),
     stopStale: (platform, accounts) => stopStaleWatchers(platform, accounts, asked ? runsOldCode(repo, platform, new Date(), 0, 0) : runsOldCode(repo, platform)),

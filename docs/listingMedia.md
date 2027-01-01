@@ -33,7 +33,7 @@ Each run makes its own copies (`preparePhotos`, `src/media/photo/client.ts`). Th
    - a little noise added;
    - saved as a JPEG at quality 80–95.
 
-   The output carries no metadata (no EXIF, checked in `photo.test.ts`), so no camera, place or software details reach Facebook.
+   The output carries no metadata (no EXIF), so no camera, place or software details reach Facebook.
 3. **Write** them to the run folder as `photo1.jpg`, `photo2.jpg`… (`<runFolder>/photos`).
 4. **Upload** them through the create form's photo control:
    - **`log facebook publish`** uploads the whole list. Afterwards it saves each varied photo's sha256 in the listing's `photoHashes`, so you know exactly what went up.

@@ -4,7 +4,7 @@ import { DEAL_SLOT, PROMISE_SLOTS } from '../../storage/platform/types'
 import type { PersonFactInput } from '../../storage/platform/types'
 import { amountsIn } from './helpers/money'
 import { fitsSlot } from './helpers/promise'
-import { FACT_LINE_CHARS, REPEAT_COSINE, REPEAT_OVERLAP } from './types'
+import { FACT_LINE_CHARS, REPEAT_COSINE, REPEAT_LINE_WORDS, REPEAT_OVERLAP } from './types'
 import type { FactRow } from './types'
 
 type Embed = (texts: string[]) => Promise<Float32Array[]>
@@ -91,6 +91,11 @@ export function overlapOf(a: string, b: string): number {
   return shared / Math.min(x.size, y.size)
 }
 
+const linesOf = (draft: string): string[] => {
+  const lines = draft.split(/\n+|[.!?]+\s+/).filter((line) => words(line).size >= REPEAT_LINE_WORDS)
+  return lines.length ? lines : [draft]
+}
+
 const cosine = (a: ArrayLike<number>, b: ArrayLike<number>): number => {
   let dot = 0
   let na = 0
@@ -105,7 +110,8 @@ const cosine = (a: ArrayLike<number>, b: ArrayLike<number>): number => {
 
 export async function repeatedPromise(draft: string, promises: readonly FactRow[], embed?: Embed): Promise<{ fact: FactRow; how: string } | null> {
   if (!draft.trim() || !promises.length) return null
-  const lexical = promises.map((fact) => ({ fact, overlap: Math.max(overlapOf(draft, fact.text), overlapOf(draft, fact.quote)) })).sort((a, b) => b.overlap - a.overlap)[0]
+  const lines = linesOf(draft)
+  const lexical = promises.map((fact) => ({ fact, overlap: Math.max(...lines.flatMap((line) => [overlapOf(line, fact.text), overlapOf(line, fact.quote)])) })).sort((a, b) => b.overlap - a.overlap)[0]
   if (lexical.overlap >= REPEAT_OVERLAP) return { fact: lexical.fact, how: `${Math.round(lexical.overlap * 100)}% the same words` }
   if (!embed) return null
   try {

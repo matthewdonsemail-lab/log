@@ -1,5 +1,5 @@
 import { countOf, governorAccounts, governorCounts, resetGovernor } from "../../directApi/governor/index.ts";
-import { governorDailyCap } from "../../directApi/governor/helpers/index.ts";
+import { governorDailyCap, governorHourlyCap } from "../../directApi/governor/helpers/index.ts";
 import type { GovernorCount, GovernorResetResult } from "../../directApi/governor/index.ts";
 import { writesPerDayOf } from "../../directApi/engine/index.ts";
 import { ledgerRows } from "../../storage/ledger/index.ts";
@@ -69,7 +69,7 @@ function countLine(c: GovernorCount): string {
   const reset = last ? `, last reset ${last.at.slice(0, 16).replace("T", " ")} UTC by ${last.subject ?? "?"} (log.db ledger #${last.seq})` : "";
   const callers = Object.entries(c.byCaller).sort((a, b) => b[1] - a[1]);
   const split = callers.length ? `; requests by caller: ${callers.map(([who, n]) => `${who} ${n}`).join(", ")}` : "";
-  return `  ${c.platform} ${c.account}: ${c.requests}/${governorDailyCap()} requests, ${c.writes}/${writesPerDayOf(c.platform)} writes, ${c.hourRequests} this hour (day ${c.day ?? "?"})${cooldown}${reset}${split}`;
+  return `  ${c.platform} ${c.account}: ${c.requests}/${governorDailyCap(c.platform)} requests, ${c.writes}/${writesPerDayOf(c.platform)} writes, ${c.hourRequests}/${governorHourlyCap(c.platform)} this hour (day ${c.day ?? "?"})${cooldown}${reset}${split}`;
 }
 
 function resetLine(r: GovernorResetResult): string {

@@ -143,7 +143,7 @@ Logs a visit to a group for the account's Groups tab (`viewer_groups_tab_log_gro
 
 ## What our machine does with it
 
-Nothing. `groupJoin` reads the group page's HTML and snapshot, not this request; it is only named in a domain test (`facebookClient.test.ts`).
+Nothing. `groupJoin` reads the group page's HTML and snapshot, not this request.
 
 ## What can go wrong
 

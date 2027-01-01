@@ -67,7 +67,7 @@ def poisoned(out: dict[str, Any]) -> bool:
     return out.get("code") in POISONED_CODES or "DLL load failed" in str(out.get("detail") or "")
 
 
-def governor_for(state_root: str, account: str, writes_per_day: int | None = None, continues_send: bool = False, read: bool = False) -> Any:
+def governor_for(state_root: str, account: str, writes_per_day: int | None = None, continues_send: bool = False, read: bool = False, requests_per_day: int | None = None, requests_per_hour: int | None = None) -> Any:
     from dataclasses import replace
 
     from governor import GOVERNOR_STATE_FILE, GovernorConfig, RequestGovernor
@@ -77,6 +77,10 @@ def governor_for(state_root: str, account: str, writes_per_day: int | None = Non
     config = GovernorConfig.from_env()
     if writes_per_day and "FBK_GOVERNOR_MUTATION_DAILY" not in os.environ:
         config = replace(config, mutation_daily_cap=int(writes_per_day))
+    if requests_per_day and "FBK_GOVERNOR_DAILY" not in os.environ:
+        config = replace(config, daily_cap=int(requests_per_day))
+    if requests_per_hour and "FBK_GOVERNOR_HOURLY" not in os.environ:
+        config = replace(config, hourly_cap=int(requests_per_hour))
     config = replace(config, write_gap_from_writes=True)
     if continues_send:
         config = replace(config, mean_gap_s=config.min_gap_s)
@@ -117,7 +121,7 @@ async def counted_run(spec: dict[str, Any], actions: dict[str, Action], writes: 
     cookies = normalize_cookies(raw_cookies)
     if storage:
         cookies.update({str(k): str(v) for k, v in storage.items() if v})
-    governor = governor_for(spec["stateRoot"], spec["account"], spec.get("writesPerDay"), continues_send=action in writes and spec.get("continuesSend") is True, read=action not in writes)
+    governor = governor_for(spec["stateRoot"], spec["account"], spec.get("writesPerDay"), continues_send=action in writes and spec.get("continuesSend") is True, read=action not in writes, requests_per_day=spec.get("requestsPerDay"), requests_per_hour=spec.get("requestsPerHour"))
     try:
         with timing.span("governor", write=action in writes):
             governor.before_request(is_mutation=action in writes, quiet=True)

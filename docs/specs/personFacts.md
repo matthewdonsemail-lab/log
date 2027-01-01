@@ -53,7 +53,7 @@ Every reader holds facts to the same definitions (`fitsSlot`): a promise must fi
 
 ### REQ-FACTS-05: Promises the owner made are checked before a draft goes out
 
-The voice gate reads the facts of the person the draft is for (`factsForChats` over the conversation card's chats), adds the open promises to the card SubQ reads (`promiseLines`), and holds a draft that says an open promise again (`repeatedPromise`: `REPEAT_OVERLAP` of the same words, or a MiniLM cosine of at least `REPEAT_COSINE`) with an `already promised` block naming the line and its date. The person card (`log people show`, the `relate` hook's cards) lists open promises first, then the current facts, each with its date and source.
+The voice gate reads the facts of the person the draft is for (`factsForChats` over the conversation card's chats), adds the open promises to the card SubQ reads (`promiseLines`), and holds a draft that says an open promise again (`repeatedPromise`: `REPEAT_OVERLAP` of the same words inside one line of the draft, so common words spread over a long answer are not a repeat, or a MiniLM cosine of at least `REPEAT_COSINE`) with an `already promised` block naming the line and its date. The person card (`log people show`, the `relate` hook's cards) lists open promises first, then the current facts, each with its date and source.
 
 Checked by: code and SubQ
 

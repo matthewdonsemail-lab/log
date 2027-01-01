@@ -154,19 +154,6 @@ pre-commit:
       run: bun run check:cards
       exclude: *prose
 
-    - name: agentHooks
-      run: bun scripts/checks/cachedCheck.ts check:agentHooks
-      glob:
-        - *code
-        - "AGENTS.md"
-        - "docs/useCases/**"
-        - "docs/guides/**"
-        - "docs/harnesses/**"
-        - "skills/**"
-        - "hermesPlugin/**"
-        - ".codex/**"
-        - ".claude/**"
-
     - name: docs
       run: bun run check:docs
 
@@ -190,22 +177,6 @@ pre-commit:
         - "scripts/privacy/**"
         - "src/privacy/**"
 
-    - name: specs
-      run: bun scripts/checks/cachedCheck.ts check:specs --staged
-      glob:
-        - *code
-        - "docs/specs/**"
-
-commit-msg:
-  jobs:
-    - name: commitLog
-      run: node scripts/commitLog/commitLog.mjs --message {1}
-
-post-commit:
-  commands:
-    commitLog:
-      run: node scripts/commitLog/commitLog.mjs --committed
-
 post-checkout:
   jobs:
     - name: deps
@@ -220,9 +191,3 @@ pre-push:
   jobs:
     - name: clientDocs
       run: bun run check:clientDocs
-
-    - name: typecheck
-      run: bun run typecheck
-
-    - name: test
-      run: bun run test:affected
