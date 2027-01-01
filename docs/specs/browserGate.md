@@ -157,3 +157,9 @@ Checked by: code and SubQ
 `check:identityGate` (`scripts/checks/checkIdentityGate.ts`) refuses a Python network client other than curl_cffi outside the listed non-platform services, a browser launch outside the gated launchers or the listed no-account tools, an engine that never arms the route, a TypeScript engine spawner without `engineRoute`, and Bun's `fetch` to a platform host.
 
 Checked by: code and SubQ
+
+### REQ-GATE-24: Every platform goes out through its own client
+
+`check:oneConnection` (`scripts/checks/checkOneConnection.ts`) takes every platform from `PLATFORMS` and follows its engine's imports through `python/` and the vendored libraries it uses, and its TypeScript in `src/<platform>` with the vendored files that imports. It refuses a library that opens its own connection, a library's networking subclassed or swapped from outside, a listed platform with no engine, and an outside package it hasn't met. Each exception is listed by file with its uses and a reason, and one that no longer matches anything is refused too.
+
+Checked by: code and SubQ

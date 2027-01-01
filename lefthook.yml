@@ -38,6 +38,10 @@ pre-commit:
       run: bun run check:identityGate
       exclude: *prose
 
+    - name: oneConnection
+      run: bun run check:oneConnection
+      exclude: *prose
+
     - name: linkedinTransport
       run: bun run check:linkedinTransport
       glob:
