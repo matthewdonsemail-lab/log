@@ -179,7 +179,7 @@ Add each new piece in the same place every time, so every account gets it:
 
 - **A new copy style:** add one entry to `COPY_STYLES` in
   `src/twitter/copy/style/client.ts` (its `name`, `summary` and a
-  `problems(text)` check), with a test in `style.test.ts` and a row in the
+  `problems(text)` check) and a row in the
   table above. Accounts pick it up through `copyStyle`.
 - **A new X workflow** (a job like topic replies): write
   `docs/useCases/twitter/<job>.md` in the same shape as the others (what to

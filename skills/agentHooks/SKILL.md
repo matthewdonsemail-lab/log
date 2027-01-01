@@ -27,8 +27,8 @@ SessionStart fires on startup, resume, clear and compact; PostToolUse on Bash,
 PowerShell, Monitor and every `mcp__log__` tool (`TOOL_MATCHER`). The list itself,
 with why each hook is there, is `AGENT_HOOKS`.
 
-What each hook decides is pure and tested: `src/agentHooks/pageState` (`hookReply`),
-`src/agentHooks/liveLog` (`liveLogVerdict`), `src/agentHooks/agentHooks.test.ts`.
+What each hook decides is pure: `src/agentHooks/pageState` (`hookReply`),
+`src/agentHooks/liveLog` (`liveLogVerdict`).
 The known states and their resolvers are `PAGE_STATES` in
 `src/browser/flow/helpers/pageState.ts`, and each one's resolver as a ready
 tool call is `RESOLVE_CALLS` (`{ tool, input }`, a click's ref read from the

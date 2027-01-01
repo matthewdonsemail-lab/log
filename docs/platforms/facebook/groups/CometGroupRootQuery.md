@@ -35,7 +35,7 @@ Loads the group page's root (`CometGroupRoot.react`) by `groupID`, with the sect
 
 ## What our machine does with it
 
-Nothing. `groupJoin` (`opening`, `reading`) reads the membership from the group page's own HTML (`viewer_join_state`, `readJoinOptions`) and the Join or Joined button from the snapshot (`readGroupPage`). This request is only named in a domain test (`facebookClient.test.ts`); no state waits for it or reads it.
+Nothing. `groupJoin` (`opening`, `reading`) reads the membership from the group page's own HTML (`viewer_join_state`, `readJoinOptions`) and the Join or Joined button from the snapshot (`readGroupPage`). No state waits for this request or reads it.
 
 ## What can go wrong
 

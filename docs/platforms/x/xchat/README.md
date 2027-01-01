@@ -117,7 +117,7 @@ catch-up  -> unlock -> NEW empty Chat replaces it
 live push -> no key, no signers -> waitingForKey -> opened hours later -> older than the gap -> not in the inbox
 ```
 
-Now an unlock keeps the chat already open, signing keys only add up, every opened conversation key is used, and a message that still can't open keeps its encrypted source, a named state and a bounded number of tries ([REQ-XCHAT-16 to 18](../../../specs/xChat.md)). `python/twitterApi/test_xchatKeys.py` runs each case on the real chat-xdk with made-up people and keys; `python/twitterApi/xchatMessageModel` checks the message's states in TLA+.
+Now an unlock keeps the chat already open, signing keys only add up, every opened conversation key is used, and a message that still can't open keeps its encrypted source, a named state and a bounded number of tries ([REQ-XCHAT-16 to 18](../../../specs/xChat.md)). `python/twitterApi/xchatMessageModel` checks the message's states in TLA+.
 
 ## Media: photos, gifs, videos and files
 

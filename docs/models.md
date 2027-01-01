@@ -40,21 +40,21 @@ Every local model is listed in `LOCAL_MODELS` ([`src/models/manifest/types.ts`](
 | Key | Model and revision | Size | What it does | Loaded by | Tests |
 |---|---|---|---|---|---|
 | `judge` | [`patronus-studio/wolf-defender-prompt-injection-small`](https://huggingface.co/patronus-studio/wolf-defender-prompt-injection-small) @ `2484cc9` | 142 MB | scores prompt injection in what other people wrote, before an agent reads it | the judge server, [`python/judge/server.py`](../python/judge/server.py) | [`judgeModel.test.ts`](../src/inbox/judgeModel/judgeModel.test.ts) |
-| `embed` | [`Xenova/all-MiniLM-L6-v2`](https://huggingface.co/Xenova/all-MiniLM-L6-v2) @ `751bff3` | 24 MB | meaning vectors for search, the voice index, log's memory and the prompt router | the embed worker: warm context service, search, router ([`embedWorker.ts`](../src/search/conversations/helpers/embedWorker.ts)) | [`client.test.ts`](../src/search/conversations/client.test.ts) |
-| `emotion` | [`SamLowe/roberta-base-go_emotions-onnx`](https://huggingface.co/SamLowe/roberta-base-go_emotions-onnx) @ `90ee0c1` | 128 MB | the top emotions of each new message someone sends you, a feature for [who and where](pipelineLabels.md) | the pipeline labeller in the inbox push ([`emotionWorker.ts`](../src/inbox/pipeline/helpers/emotionWorker.ts)) | [`pipeline.test.ts`](../src/inbox/pipeline/pipeline.test.ts) |
-| `vision` | [`onnx-community/LFM2.5-VL-450M-ONNX`](https://huggingface.co/onnx-community/LFM2.5-VL-450M-ONNX) @ `24e6300` | 368 MB | describes pictures, memes and video frames as text | the media describer, `log media describer` ([`model.ts`](../src/media/describer/helpers/model.ts)) | [`describer.test.ts`](../src/media/describer/describer.test.ts) |
-| `mouse` | `myuri` @ `5.0.0` | a pip package | plans human mouse paths, typing and scrolling | every browser log drives for you, in `LOG_PYTHON` ([`python/human`](../python/human)) | [`test_humanMouse.py`](../python/human/test_humanMouse.py) |
-| `facts` | [`fastino/gliner2.5-small-v1`](https://huggingface.co/fastino/gliner2.5-small-v1) @ `b5d42bf` | 304 MB | marks messages that carry a lasting fact, and is the profile describer's classifier | the fact screen ([`screen.py`](../python/facts/screen.py)) and the describer classifier ([`classify.py`](../python/describe/classify.py)), in `LOG_PYTHON` | [`screen.test.ts`](../src/people/facts/screen.test.ts) |
-| `describe` (optional) | [`ggml-org/Qwen3.5-0.8B-GGUF`](https://huggingface.co/ggml-org/Qwen3.5-0.8B-GGUF) @ `1c0b529`, `Q4_0` | 563 MB | labels a bio when the classifier is unsure, temperature 0, grammar-locked to your labels ([profile describer](specs/personDescribe.md)) | llama-server, started by `log people describe` ([`llm.ts`](../src/people/describe/helpers/llm.ts)) | [`manifest.test.ts`](../src/models/manifest/manifest.test.ts) |
-| `llamaCpp` (optional) | [`ggml-org/llama.cpp`](https://github.com/ggml-org/llama.cpp/releases/tag/b12909) @ `b12909`, the CPU build for this platform | 13 to 25 MB | the runtime (`llama-server`) for the `describe` model | `log people describe` | [`manifest.test.ts`](../src/models/manifest/manifest.test.ts) |
+| `embed` | [`Xenova/all-MiniLM-L6-v2`](https://huggingface.co/Xenova/all-MiniLM-L6-v2) @ `751bff3` | 24 MB | meaning vectors for search, the voice index, log's memory and the prompt router | the embed worker: warm context service, search, router ([`embedWorker.ts`](../src/search/conversations/helpers/embedWorker.ts)) | |
+| `emotion` | [`SamLowe/roberta-base-go_emotions-onnx`](https://huggingface.co/SamLowe/roberta-base-go_emotions-onnx) @ `90ee0c1` | 128 MB | the top emotions of each new message someone sends you, a feature for [who and where](pipelineLabels.md) | the pipeline labeller in the inbox push ([`emotionWorker.ts`](../src/inbox/pipeline/helpers/emotionWorker.ts)) | |
+| `vision` | [`onnx-community/LFM2.5-VL-450M-ONNX`](https://huggingface.co/onnx-community/LFM2.5-VL-450M-ONNX) @ `24e6300` | 368 MB | describes pictures, memes and video frames as text | the media describer, `log media describer` ([`model.ts`](../src/media/describer/helpers/model.ts)) | |
+| `mouse` | `myuri` @ `5.0.0` | a pip package | plans human mouse paths, typing and scrolling | every browser log drives for you, in `LOG_PYTHON` ([`python/human`](../python/human)) | |
+| `facts` | [`fastino/gliner2.5-small-v1`](https://huggingface.co/fastino/gliner2.5-small-v1) @ `b5d42bf` | 304 MB | marks messages that carry a lasting fact, and is the profile describer's classifier | the fact screen ([`screen.py`](../python/facts/screen.py)) and the describer classifier ([`classify.py`](../python/describe/classify.py)), in `LOG_PYTHON` | |
+| `describe` (optional) | [`ggml-org/Qwen3.5-0.8B-GGUF`](https://huggingface.co/ggml-org/Qwen3.5-0.8B-GGUF) @ `1c0b529`, `Q4_0` | 563 MB | labels a bio when the classifier is unsure, temperature 0, grammar-locked to your labels ([profile describer](specs/personDescribe.md)) | llama-server, started by `log people describe` ([`llm.ts`](../src/people/describe/helpers/llm.ts)) | |
+| `llamaCpp` (optional) | [`ggml-org/llama.cpp`](https://github.com/ggml-org/llama.cpp/releases/tag/b12909) @ `b12909`, the CPU build for this platform | 13 to 25 MB | the runtime (`llama-server`) for the `describe` model | `log people describe` | |
 
 The two optional ones are fetched only by `log models --fetch`, never by `log update`; `llamaCpp` is a GitHub release archive per platform, checked by its sha256 and unpacked next to it.
 
-[`manifest.test.ts`](../src/models/manifest/manifest.test.ts) checks that each loader asks for the same model and revision the manifest pins, and that `MODEL_REVISION` in `python/judge/server.py` equals the judge's pin.
+Each loader has to ask for the same model and revision the manifest pins, and `MODEL_REVISION` in `python/judge/server.py` has to equal the judge's pin.
 
 ## Checking the pins with log models
 
-`log models` (MCP tool `models`) prints one line per model and a summary, and changes nothing ([`models.test.ts`](../src/cli/models/models.test.ts)). On this project's machine on 2026-11-21 it ended with `all 5 on the pinned revision`.
+`log models` (MCP tool `models`) prints one line per model and a summary, and changes nothing. On this project's machine on 2026-11-21 it ended with `all 5 on the pinned revision`.
 
 Each line says one of these states ([`src/models/store/client.ts`](../src/models/store/client.ts)):
 
@@ -66,11 +66,11 @@ Each line says one of these states ([`src/models/store/client.ts`](../src/models
 | `not installed` | the pip package is not in `LOG_PYTHON` |
 | `another version installed` | the pip package is at another version |
 
-`matches` in `log models` compares file sizes only. Each file's sha256 or git blob hash is checked when it is fetched: by `--fetch`, by the after-install routine, or by a worker before its first load. When a matching copy sits in transformers.js's old cache inside `node_modules`, the line says so, and `--fetch` moves it instead of downloading it again ([`store.test.ts`](../src/models/store/store.test.ts)). `log version --json` lists the pins under `models`.
+`matches` in `log models` compares file sizes only. Each file's sha256 or git blob hash is checked when it is fetched: by `--fetch`, by the after-install routine, or by a worker before its first load. When a matching copy sits in transformers.js's old cache inside `node_modules`, the line says so, and `--fetch` moves it instead of downloading it again. `log version --json` lists the pins under `models`.
 
 ## Where model files live
 
-Model files live under your log home (`~/.logCli` unless `LOG_HOME` moves it), outside the installed package, so an update keeps them ([`src/models/store/client.ts`](../src/models/store/client.ts), [`store.test.ts`](../src/models/store/store.test.ts)):
+Model files live under your log home (`~/.logCli` unless `LOG_HOME` moves it), outside the installed package, so an update keeps them ([`src/models/store/client.ts`](../src/models/store/client.ts)):
 
 - the judge in `~/.logCli/models/wolfDefenderSmall` (`LOG_JUDGE_MODEL` moves it);
 - the transformers.js models in `~/.logCli/models/hf/<id>/<revision>/`, so a new pin lands beside the old one;
@@ -85,16 +85,16 @@ Model files live under your log home (`~/.logCli` unless `LOG_HOME` moves it), o
 3. Otherwise the file is downloaded from `<HF_ENDPOINT>/<id>/resolve/<revision>/<file>` to a `.part` file, renamed when complete, then hashed. `HF_ENDPOINT` points it at a mirror.
 4. A pip model is installed as `<id>==<revision>` with `uv pip install`, falling back to `pip`.
 
-The same `fetchModels` runs in the after-install routine that the install scripts and `log update` share ([`src/release/postInstall/client.ts`](../src/release/postInstall/client.ts), [`postInstall.test.ts`](../src/release/postInstall/postInstall.test.ts)); `LOG_MODELS=off` skips it ([`scripts/update/postInstall.ts`](../scripts/update/postInstall.ts)). A release that changes a pin fetches the new files on `log update`, and the update's answer ends with the models summary ([`apply.test.ts`](../src/release/apply/apply.test.ts)). The release steps are in [updates and releases](updates.md).
+The same `fetchModels` runs in the after-install routine that the install scripts and `log update` share ([`src/release/postInstall/client.ts`](../src/release/postInstall/client.ts)); `LOG_MODELS=off` skips it ([`scripts/update/postInstall.ts`](../scripts/update/postInstall.ts)). A release that changes a pin fetches the new files on `log update`, and the update's answer ends with the models summary. The release steps are in [updates and releases](updates.md).
 
 Before its first load, the embed, emotion and vision workers call `pinnedModelReady`, which runs the same check and fetch, then pass the pinned revision to transformers.js.
 
-To move a model to a new revision, change its `revision`, files, sizes and hashes in `src/models/manifest` (read them from `https://huggingface.co/api/models/<id>/revision/<sha>?blobs=true`), keep `MODEL_REVISION` in `python/judge/server.py` equal for the judge, and run `manifest.test.ts`. The next release's `Models:` line in the README's releases table says what changed.
+To move a model to a new revision, change its `revision`, files, sizes and hashes in `src/models/manifest` (read them from `https://huggingface.co/api/models/<id>/revision/<sha>?blobs=true`), keep `MODEL_REVISION` in `python/judge/server.py` equal for the judge. The next release's `Models:` line in the README's releases table says what changed.
 
 ## When a model is missing or does not match
 
 - **`log models`** names the files that are missing or another size, exits 0, and suggests `log models --fetch --approvedBy <who>`.
-- **`--fetch`** removes a download whose hash does not match the pin and refuses with `modelFetchFailed` ([error catalog](errorCatalog.md), [`store.test.ts`](../src/models/store/store.test.ts)). An interrupted download leaves no file under the pinned name; its `.part` file is removed ([`effects.ts`](../src/models/store/helpers/effects.ts)).
+- **`--fetch`** removes a download whose hash does not match the pin and refuses with `modelFetchFailed` ([error catalog](errorCatalog.md)). An interrupted download leaves no file under the pinned name; its `.part` file is removed ([`effects.ts`](../src/models/store/helpers/effects.ts)).
 - **The after-install routine and `log update`** report a model that could not be fetched as `needs a look` and finish the other steps, because models are not a blocking step (`BLOCKING_STEPS` in [`src/release/postInstall/types.ts`](../src/release/postInstall/types.ts)). `log models --fetch` finishes it later.
 - **A worker whose model could not be fetched** still hands transformers.js the pinned revision, and transformers.js then loads or downloads that revision itself (`readyPinned` in [`src/models/store/client.ts`](../src/models/store/client.ts)).
 - **The judge server** downloads its pinned revision with `huggingface_hub` when its model or tokenizer file is missing, or when its recorded revision differs ([`python/judge/server.py`](../python/judge/server.py)). With the judge model off, the judge's rules decide alone ([`judgeModel.test.ts`](../src/inbox/judgeModel/judgeModel.test.ts)).
