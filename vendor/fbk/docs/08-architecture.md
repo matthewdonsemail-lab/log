@@ -387,11 +387,11 @@ Python-ssl ClientHello — the same account presenting two different TLS
 identities on the same edge is an observable split-identity signal.
 `realtime/ws.py` fixes this: **every** realtime connection — MQTT and all
 four DGW channels — dials through `coherent_ws_connect`, curl_cffi's WS
-client inheriting the session's impersonation and cookie jar. The legacy
-`websockets` path survives only as a fallback for curl_cffi builds with
-no sync WS API, and a genuine handshake failure never falls back
-(retrying the same endpoint with a different ClientHello is precisely the
-signal Phase 10 eliminated). A daemon reader thread bridges curl's
+client inheriting the session's impersonation and cookie jar. The
+`websockets` library is gone: a curl_cffi build with no sync WS API raises
+`WebSocketUnsupportedError` and opens nothing, and a genuine handshake
+failure is raised as it is (retrying the same endpoint with a different
+ClientHello is precisely the signal Phase 10 eliminated). A daemon reader thread bridges curl's
 blocking `recv()` into deadline-aware pops.
 
 ### The MQTT dialect (legacy Messenger bus)

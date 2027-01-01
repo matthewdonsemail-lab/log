@@ -28,8 +28,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "websockets>=13", "ruff", "mypy"]
-realtime = ["websockets>=13"]
+dev = ["pytest>=8", "ruff", "mypy"]
 
 [project.scripts]
 fbk = "app:main"
@@ -68,5 +67,5 @@ ignore-names = ["C"]
 python_version = "3.11"
 
 [[tool.mypy.overrides]]
-module = ["curl_cffi.*", "websockets.*"]
+module = ["curl_cffi.*"]
 ignore_missing_imports = true

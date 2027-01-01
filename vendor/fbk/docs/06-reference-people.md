@@ -265,12 +265,11 @@ been captured yet; a silent MQTT window (zero frames, exit 0) is a valid
 observation, not a connection failure. The DGW path is where live
 state-sync responses were confirmed.
 
-**Requirements.** The primary WebSocket transport is `curl_cffi` (a core
-dependency) with browser-impersonated TLS. The `websockets` library is
-only the deliberate fallback for curl_cffi builds without sync WS
-support — it is not installed by the base install, so if your build hits
-the fallback gate, install it with `pip install -e .[realtime]` (or
-`.[dev]`, which includes it). Nothing else is needed; a genuinely
+**Requirements.** The WebSocket transport is `curl_cffi` (a core
+dependency) with browser-impersonated TLS. No other WebSocket library is
+used: on a curl_cffi build without sync WS support, opening a connection
+raises `WebSocketUnsupportedError`, nothing is sent, and the fix is
+curl_cffi 0.15 or newer. Nothing else is needed; a genuinely
 refused handshake (CONNACK non-zero, missing `{"code":200}`, rejected
 SUBACK) surfaces as an error with exit 2.
 
@@ -1060,7 +1059,7 @@ account's inbox as affected the moment it fires).
 - `src/surfaces/settings.py` — settings queries, the captured
   privacy-save template, password/reset mutations
 - `src/realtime/ws.py` — the fingerprint-coherent WS factory
-  (curl_cffi primary, `websockets` fallback)
+  (curl_cffi only)
 - `src/realtime/mqtt/client.py` — MQIsdp lifecycle, keepalive cadence,
   CONNACK/SUBACK enforcement
 - `src/realtime/mqtt/connect.py` — the CONNECT identity blob

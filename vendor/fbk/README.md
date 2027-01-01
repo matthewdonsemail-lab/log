@@ -71,9 +71,8 @@ page 1           : has_next_page=True
 
   This registers the `fbk` console script (entry point `app:main`). From an
   uninstalled source tree, `python -m src` is the same entrypoint.
-* Dependencies: `curl_cffi` (browser-coherent TLS/h2) and `pydantic`. The
-  `realtime` extra (`websockets`) is only needed for the MQTT WebSocket
-  fallback path.
+* Dependencies: `curl_cffi` (browser-coherent TLS/h2) and `pydantic`.
+  `curl_cffi` also opens every WebSocket; no other WebSocket library is used.
 
 Verify the install:
 

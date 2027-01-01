@@ -20,16 +20,15 @@ ARCHITECTURE:
     curl_cffi's SYNC WebSocket recv() blocks indefinitely (the timeout
     parameter is async-only), so ``CurlCffiWSAdapter`` runs a daemon
     reader thread feeding a queue; our recv(timeout) pops from the queue
-    with a deadline (§5.5 fallback annotation below). The underlying
+    with a deadline. The underlying
     connection is never leaked: the reader thread exits when the ws
     closes, and close() joins it before releasing the session.
 
-  Legacy Fallback (retained by design):
-    When curl_cffi's WS support is unavailable in the installed build,
-    ``_legacy_ws_connect`` reproduces the pre-Phase-10 ``websockets``
-    library path: same send/recv/close shape and native timeouts, weaker
-    fingerprint. docs/16 §2 documents this as the deliberate degradation
-    order, not an oversight.
+  One Connection, No Second Library:
+    When curl_cffi's WS support is missing from the installed build,
+    ``ws_connect`` raises ``WebSocketUnsupportedError`` and opens nothing.
+    No other WebSocket library is ever used: a second library would show
+    the same account with a second identity.
 
 NETWORK BOUNDAY:
   Outbound only: wss://edge-chat.facebook.com/chat (MQTT — docs/15 §P2-4)
@@ -73,13 +72,21 @@ def __getattr__(name: str) -> Any:
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
+class WebSocketUnsupportedError(RuntimeError):
+    """The installed curl_cffi cannot open a WebSocket, so none was opened."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "the installed curl_cffi has no WebSocket support, so no "
+            "connection was made: install curl_cffi 0.15 or newer")
+
+
 class WSConnection(Protocol):
     """The minimal wire surface MQTT/DGW clients depend on.
 
     Structural typing: any object with these three methods is an acceptable
-    transport, which is what lets the curl_cffi adapter and the legacy
-    websockets adapter be swapped without the protocol clients knowing
-    which one is live.
+    transport, which is what lets tests hand the protocol clients a
+    scripted connection.
     """
 
     def send(self, data: bytes) -> None: ...
@@ -201,9 +208,9 @@ def ws_connect(url: str, *, cookies: dict[str, str],
                timeout: float = 15.0) -> WSConnection:
     """Open a fingerprint-coherent WebSocket.
 
-    Primary path: curl_cffi (chrome TLS + session cookies in the
-    handshake). Fallback: the legacy `websockets` library (used when
-    curl_cffi's WS support is missing) - same shape, weaker fingerprint.
+    curl_cffi makes the connection (chrome TLS + session cookies in the
+    handshake). There is no other way out: without curl_cffi's WS support
+    this raises instead of connecting.
 
     Args:
         url: The wss:// endpoint (MQTT broker or DGW channel URL).
@@ -217,101 +224,38 @@ def ws_connect(url: str, *, cookies: dict[str, str],
         timeout: Handshake/open timeout in seconds.
 
     Returns:
-        A live ``WSConnection`` — the curl_cffi adapter on the primary
-        path, the legacy adapter on fallback.
+        A live ``WSConnection`` over the curl_cffi socket.
+
+    Raises:
+        WebSocketUnsupportedError: This curl_cffi build has no sync WS API.
+        Exception: A handshake or network failure, exactly as curl_cffi
+            raised it.
     """
     from curl_cffi import requests as creq  # lazy: paid when a socket opens
+    # typed-by-contract (§5.5): Session is generic over the response
+    # class since curl_cffi 0.16 shipped py.typed; the argument is
+    # pinned because the strict gate demands it (mypy runs at
+    # python_version 3.11, below the TypeVar-default syntax upstream).
+    session: creq.Session[creq.Response] = creq.Session()
     try:
-        # typed-by-contract (§5.5): Session is generic over the response
-        # class since curl_cffi 0.16 shipped py.typed; the argument is
-        # pinned because the strict gate demands it (mypy runs at
-        # python_version 3.11, below the TypeVar-default syntax upstream).
-        session: creq.Session[creq.Response] = creq.Session()
-        try:
-            session.cookies.update(cookies)
-            ws = session.ws_connect(
-                url,
-                impersonate=impersonate,
-                headers=headers or {},
-                timeout=timeout,
-            )
-        except Exception:
-            # curl_cffi WS unavailable or failed before the handshake -
-            # release the half-built session (its curl handle holds the
-            # cookie jar), then re-raise for the fallback gate below.
-            with contextlib.suppress(Exception):
-                session.close()
-            raise
-        return CurlCffiWSAdapter(session, ws, impersonate)
-    except (AttributeError, NotImplementedError):
-        # Fallback is reserved for ONE condition: this curl_cffi build
-        # has no sync WS API at all. A genuine handshake/network failure
-        # must NOT fall back — retrying the same endpoint with the legacy
-        # library's Python-ssl ClientHello presents two different TLS
-        # identities to the edge in quick succession, exactly the
-        # split-identity signal Phase 10 eliminated (docs/16 §P10-2).
-        return _legacy_ws_connect(url, cookies=cookies,
-                                  headers=headers, timeout=timeout)
-
-
-def _legacy_ws_connect(url: str, *, cookies: dict[str, str],
-                       headers: dict[str, str] | None,
-                       timeout: float) -> WSConnection:
-    """The pre-Phase-10 transport (websockets lib) as a fallback.
-
-    Retained by design (docs/16 §2): for curl_cffi builds without WS
-    support, this path keeps the realtime clients functional with the same
-    send/recv/close shape and native timeouts — at the cost of the
-    Python-ssl ClientHello that Phase 10 eliminated. The fixed header set
-    below must therefore ship the full browser shape explicitly, since
-    the websockets library's default handshake carries no browser realism
-    of its own.
-
-    Args:
-        url: The wss:// endpoint.
-        cookies: Accepted for signature parity with the primary path; the
-            legacy library relies on the Cookie header inside ``headers``
-            for authentication.
-        headers: Handshake headers (Cookie/Origin/User-Agent).
-        timeout: Handshake open timeout in seconds.
-
-    Returns:
-        A ``LegacyAdapter`` satisfying ``WSConnection``.
-    """
-    from websockets.sync.client import connect as ws_connect_lib
-
-    class LegacyAdapter:
-        """websockets-lib connection with the same close/timeout shape."""
-
-        def __init__(self) -> None:
-            # typed Any: close() nulls this attribute out (idempotent close)
-            self._ws: Any = ws_connect_lib(url, additional_headers=headers or {},
-                                           open_timeout=timeout)
-
-        def __enter__(self) -> LegacyAdapter:
-            return self
-
-        def __exit__(self, *exc: object) -> None:
-            self.close()
-
-        def send(self, data: bytes) -> None:
-            assert self._ws is not None
-            self._ws.send(data)
-
-        def recv(self, timeout: float) -> bytes:
-            assert self._ws is not None
-            data = self._ws.recv(timeout=timeout)
-            assert isinstance(data, bytes), \
-                f"expected binary frame, got {type(data)!r}"
-            return data
-
-        def close(self) -> None:
-            """Idempotent close of the underlying connection."""
-            ws, self._ws = self._ws, None
-            if ws is not None:
-                ws.close()
-
-    return LegacyAdapter()
+        if not hasattr(session, "ws_connect"):
+            raise WebSocketUnsupportedError
+        session.cookies.update(cookies)
+        ws = session.ws_connect(
+            url,
+            impersonate=impersonate,
+            headers=headers or {},
+            timeout=timeout,
+        )
+    except Exception as exc:
+        # release the half-built session: its curl handle holds the
+        # cookie jar.
+        with contextlib.suppress(Exception):
+            session.close()
+        if isinstance(exc, NotImplementedError):
+            raise WebSocketUnsupportedError from exc
+        raise
+    return CurlCffiWSAdapter(session, ws, impersonate)
 
 
 # alias: the clients import this name (clearer at call sites than ws_connect)
@@ -322,6 +266,7 @@ __all__ = [
     "CurlWsFlag",
     "WSConnection",
     "WebSocketTimeout",
+    "WebSocketUnsupportedError",
     "coherent_ws_connect",
     "ws_connect",
 ]

@@ -14,8 +14,8 @@ first read-only calls. No mutation is needed at any point in this guide.
 
   This registers the `fbk` console script (entry point `app:main`). From an
   uninstalled source tree, `python -m src` is the same entrypoint.
-* Dependencies are `curl_cffi` (browser-coherent TLS/h2) and `pydantic`;
-  `websockets` (extra: `realtime`) is needed for `messenger listen`.
+* Dependencies are `curl_cffi` (browser-coherent TLS/h2) and `pydantic`.
+  `messenger listen` uses `curl_cffi` too, so it needs nothing extra.
 
 Verify the install:
 
