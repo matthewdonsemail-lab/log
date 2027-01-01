@@ -7,7 +7,7 @@ from io import BytesIO
 from types import SimpleNamespace
 from urllib.parse import urlsplit
 
-from requests import exceptions
+from requests import Session, exceptions
 from requests.adapters import HTTPAdapter
 from requests.utils import select_proxy
 from urllib3._collections import HTTPHeaderDict
@@ -16,6 +16,19 @@ from urllib3.response import HTTPResponse
 
 def create_curl_h2_adapter():
     return _CurlH2Adapter()
+
+
+def create_upload_session(verify=True, proxy=None):
+    """A bare session whose every request goes out on the private curl transport."""
+    session = Session()
+    adapter = create_curl_h2_adapter()
+    for prefix, old in list(session.adapters.items()):
+        session.mount(prefix, adapter)
+        old.close()
+    session.verify = verify
+    if proxy:
+        session.proxies = {"http": proxy, "https": proxy}
+    return session
 
 
 class _CurlH2Adapter(HTTPAdapter):

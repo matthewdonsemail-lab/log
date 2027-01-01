@@ -783,40 +783,7 @@ async def send(spec: dict[str, Any], cookies: dict[str, str]) -> dict[str, Any]:
     return missing_session(cookies) or await asyncio.to_thread(locked, send_sync, cookies, said, text, photo, bool(spec.get("asOne")), str(spec.get("account") or ""))
 
 
-def curl_voice_rupload(client: Any, audio_bytes: bytes, upload_id: str, rand_key: int) -> int:
-    from instagrapi.exceptions import ClientError
-    from instagrapi.transports import create_curl_h2_adapter
-
-    entity = f"{upload_id}_0_{rand_key}"
-    url = f"https://rupload.facebook.com/messenger_audio/{entity}"
-    session = type(client.private)()
-    session.mount("https://", create_curl_h2_adapter())
-    session.verify = client.tls_verify
-    if getattr(client, "proxy", None):
-        session.proxies = {"http": client.proxy, "https": client.proxy}
-    headers = client._messenger_rupload_headers({"audio_type": "FILE_ATTACHMENT"})
-    try:
-        offered = session.get(url, headers=headers, timeout=30)
-        if offered.status_code != 200:
-            raise ClientError(f"messenger_audio offset GET failed: {offered.status_code} {offered.text[:300]}")
-        try:
-            offset = int(offered.json().get("offset", 0))
-        except Exception:
-            offset = 0
-        posted = session.post(url, data=audio_bytes[offset:], headers={**headers, "content-type": "application/octet-stream", "offset": str(offset), "x-entity-length": str(len(audio_bytes)), "x-entity-name": entity, "x-entity-type": "audio/mp4"}, timeout=120)
-        if posted.status_code != 200:
-            raise ClientError(f"messenger_audio upload POST failed: {posted.status_code} {posted.text[:300]}")
-        try:
-            return int(posted.json()["media_id"])
-        except Exception as error:
-            raise ClientError(f"messenger_audio response missing media_id: {posted.text[:300]}") from error
-    finally:
-        session.close()
-
-
 def voice_sync(cookies: dict[str, str], said: str, path: Path, levels: list[float]) -> dict[str, Any]:
-    import types
-
     client, answer = signed_in(cookies)
     if not client:
         return answer
@@ -829,7 +796,6 @@ def voice_sync(cookies: dict[str, str], said: str, path: Path, levels: list[floa
         if refusal:
             return refusal
         return {"ok": False, "code": "recipientNotFound", "detail": f"Instagram has no user {said}"}
-    client._voice_rupload = types.MethodType(curl_voice_rupload, client)
     try:
         message = client.direct_send_voice(path, waveform=levels or None, **to)
     except Exception as error:

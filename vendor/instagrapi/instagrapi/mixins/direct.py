@@ -20,6 +20,7 @@ from instagrapi.extractors import (
     extract_user_short,
 )
 from instagrapi.image_util import prepare_image
+from instagrapi.transports import create_upload_session
 from instagrapi.types import (
     DirectMessage,
     DirectShortThread,
@@ -980,16 +981,14 @@ class DirectMixin:
             headers.update(extra_headers)
         return headers
 
+    def _upload_session(self):
+        """A session for rupload on the library's own curl transport, without the
+        IG-mobile headers ``self.private`` pins, which rupload answers with a 404."""
+        return create_upload_session(verify=self.tls_verify, proxy=getattr(self, "proxy", None))
+
     def _photo_rupload(self, photo_bytes: bytes, entity_name: str) -> int:
         """Upload JPEG bytes to messenger_image and return its media_id."""
-        import requests
-
         url = f"https://rupload.facebook.com/messenger_image/{entity_name}"
-
-        sess = requests.Session()
-        sess.verify = self.tls_verify
-        if getattr(self, "proxy", None):
-            sess.proxies = {"http": self.proxy, "https": self.proxy}
 
         headers = self._messenger_rupload_headers({"image_type": "FILE_ATTACHMENT"})
         headers.update(
@@ -1001,7 +1000,8 @@ class DirectMixin:
                 "x-entity-type": "image/jpeg",
             }
         )
-        response = sess.post(url, data=photo_bytes, headers=headers, timeout=120)
+        with self._upload_session() as sess:
+            response = sess.post(url, data=photo_bytes, headers=headers, timeout=120)
         if response.status_code != 200:
             raise ClientError(f"messenger_image upload POST failed: {response.status_code} {response.text[:300]}")
         try:
@@ -1019,17 +1019,10 @@ class DirectMixin:
         Same constraint as :meth:`_voice_rupload` — ``self.private`` pins ~30
         IG-mobile-only headers (``X-IG-*``, ``X-Bloks-*``, ``X-Pigeon-*``,
         plus ``Host: i.instagram.com``) that FB's rupload edge rejects with a
-        generic 404. We use a fresh ``requests.Session`` here with only the
-        captured allow-list.
+        generic 404. We use a fresh upload session here, on the same curl
+        transport as ``self.private``, with only the captured allow-list.
         """
-        import requests
-
         url = f"https://rupload.facebook.com/messenger_video/{entity_name}"
-
-        sess = requests.Session()
-        sess.verify = self.tls_verify
-        if getattr(self, "proxy", None):
-            sess.proxies = {"http": self.proxy, "https": self.proxy}
 
         headers = self._messenger_rupload_headers(
             {
@@ -1042,27 +1035,28 @@ class DirectMixin:
             }
         )
 
-        # 1. fetch resumable offset
-        r = sess.get(url, headers=headers, timeout=30)
-        if r.status_code != 200:
-            raise ClientError(f"messenger_video offset GET failed: {r.status_code} {r.text[:300]}")
-        try:
-            offset = int(r.json().get("offset", 0))
-        except Exception:
-            offset = 0
+        with self._upload_session() as sess:
+            # 1. fetch resumable offset
+            r = sess.get(url, headers=headers, timeout=30)
+            if r.status_code != 200:
+                raise ClientError(f"messenger_video offset GET failed: {r.status_code} {r.text[:300]}")
+            try:
+                offset = int(r.json().get("offset", 0))
+            except Exception:
+                offset = 0
 
-        # 2. POST video bytes
-        post_headers = dict(headers)
-        post_headers.update(
-            {
-                "content-type": "application/octet-stream",
-                "offset": str(offset),
-                "x-entity-length": str(len(video_bytes)),
-                "x-entity-name": entity_name,
-                "x-entity-type": "video/mp4",
-            }
-        )
-        r = sess.post(url, data=video_bytes[offset:], headers=post_headers, timeout=300)
+            # 2. POST video bytes
+            post_headers = dict(headers)
+            post_headers.update(
+                {
+                    "content-type": "application/octet-stream",
+                    "offset": str(offset),
+                    "x-entity-length": str(len(video_bytes)),
+                    "x-entity-name": entity_name,
+                    "x-entity-type": "video/mp4",
+                }
+            )
+            r = sess.post(url, data=video_bytes[offset:], headers=post_headers, timeout=300)
         if r.status_code != 200:
             raise ClientError(f"messenger_video upload POST failed: {r.status_code} {r.text[:300]}")
         try:
@@ -1164,7 +1158,8 @@ class DirectMixin:
         IG-mobile header set pinned on its session, which leaks into per-call
         requests via session-merging and causes FB rupload to return a generic
         404 ("We're sorry, but something went wrong"). We therefore use a fresh
-        ``requests.Session`` here with only the headers FB rupload expects.
+        upload session here, on the same curl transport as ``self.private``,
+        with only the headers FB rupload expects.
 
         The captured request from the official client also included
         ``x-meta-zca`` (Play Integrity attestation) and ``x-meta-usdid`` (signed
@@ -1172,39 +1167,33 @@ class DirectMixin:
         upload without them — they appear to be informational/risk-scoring
         rather than strictly validated.
         """
-        import requests
-
         entity = f"{upload_id}_0_{rand_key}"
         url = f"https://rupload.facebook.com/messenger_audio/{entity}"
 
-        sess = requests.Session()
-        sess.verify = self.tls_verify
-        if getattr(self, "proxy", None):
-            sess.proxies = {"http": self.proxy, "https": self.proxy}
-
         headers = self._messenger_rupload_headers({"audio_type": "FILE_ATTACHMENT"})
 
-        # 1. fetch resumable offset
-        r = sess.get(url, headers=headers, timeout=30)
-        if r.status_code != 200:
-            raise ClientError(f"messenger_audio offset GET failed: {r.status_code} {r.text[:300]}")
-        try:
-            offset = int(r.json().get("offset", 0))
-        except Exception:
-            offset = 0
+        with self._upload_session() as sess:
+            # 1. fetch resumable offset
+            r = sess.get(url, headers=headers, timeout=30)
+            if r.status_code != 200:
+                raise ClientError(f"messenger_audio offset GET failed: {r.status_code} {r.text[:300]}")
+            try:
+                offset = int(r.json().get("offset", 0))
+            except Exception:
+                offset = 0
 
-        # 2. POST audio bytes
-        post_headers = dict(headers)
-        post_headers.update(
-            {
-                "content-type": "application/octet-stream",
-                "offset": str(offset),
-                "x-entity-length": str(len(audio_bytes)),
-                "x-entity-name": entity,
-                "x-entity-type": "audio/mp4",
-            }
-        )
-        r = sess.post(url, data=audio_bytes[offset:], headers=post_headers, timeout=120)
+            # 2. POST audio bytes
+            post_headers = dict(headers)
+            post_headers.update(
+                {
+                    "content-type": "application/octet-stream",
+                    "offset": str(offset),
+                    "x-entity-length": str(len(audio_bytes)),
+                    "x-entity-name": entity,
+                    "x-entity-type": "audio/mp4",
+                }
+            )
+            r = sess.post(url, data=audio_bytes[offset:], headers=post_headers, timeout=120)
         if r.status_code != 200:
             raise ClientError(f"messenger_audio upload POST failed: {r.status_code} {r.text[:300]}")
         try:
