@@ -54,7 +54,7 @@ export interface DirectRoute {
 
 export const WRITES_PER_DAY_DEFAULT = 40
 
-export const WRITES_PER_DAY: Record<string, number> = { discord: 120, twitter: 240, linkedin: 10 }
+export const WRITES_PER_DAY: Record<string, number> = { discord: 240, twitter: 240, linkedin: 10 }
 
 export function writesPerDayOf(platform: string): number {
   return WRITES_PER_DAY[platform] ?? WRITES_PER_DAY_DEFAULT
@@ -63,6 +63,7 @@ export function writesPerDayOf(platform: string): number {
 export interface LocalEngineState {
   account: string
   writesPerDay?: number
+  requestsPerDay?: number
   sessionState: string | null
   checkedAt: string | null
   day: string | null

@@ -19,7 +19,7 @@ export const SIGNAL_WORDS: Readonly<Record<SignalName, string>> = {
 }
 
 export const SIGNAL_FIX: Readonly<Record<SignalName, string>> = {
-  phrasing: 'word pairs he has never written: swap them for his own phrasing below',
+  phrasing: 'word pairs he has never written: reword the plain words round them in his own phrasing below and keep the names of tools, files and settings as they are',
   nearest: 'far from anything he has written: borrow the shape of his nearest real reply',
   notAiTell: 'reads like a frontier model wrote it: swap the words and habits named for his own phrasing',
   subqVoice: 'does not read like him typing it: shorter, his register, his length here',
@@ -34,6 +34,8 @@ export const HELD_OUT_PASS = 0.95
 export const NEAREST_LOW = 0.3
 export const NEAREST_HIGH = 0.8
 export const NEW_SUBJECT_LIKE_HIM = 0.5
+export const KNOWS_SUBJECT = 0.7
+export const OFF_TOPIC = 0.25
 export const NOT_HERE_COST = 0.15
 export const RULE_HIT_COST = 0.5
 export const VERDICTS_KEPT = 300

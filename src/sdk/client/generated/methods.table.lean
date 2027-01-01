@@ -47,6 +47,8 @@ def sdkMethods : List SdkMethod := [
   ⟨"discordAwayStatus", "discord.awayStatus", true, false, false⟩,
   ⟨"discordChannels", "discord.channels", true, false, false⟩,
   ⟨"discordChats", "discord.chats", true, false, false⟩,
+  ⟨"discordCommunity", "discord.community", true, false, false⟩,
+  ⟨"discordCommunityLive", "discord.communityLive", true, true, true⟩,
   ⟨"discordDelete", "discord.delete", true, false, false⟩,
   ⟨"discordDeleteLive", "discord.deleteLive", true, true, true⟩,
   ⟨"discordFriend", "discord.friend", true, false, false⟩,

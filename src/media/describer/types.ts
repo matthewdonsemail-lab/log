@@ -1,6 +1,14 @@
 export interface Describer {
   model: string
   describe(input: string | Uint8Array, prompt?: string): Promise<string>
+  words?(input: string | Uint8Array): Promise<string>
+}
+
+export interface Box {
+  left: number
+  top: number
+  right: number
+  bottom: number
 }
 
 export interface SpeechWord {
@@ -71,6 +79,14 @@ export const VISION_MODEL = 'onnx-community/LFM2.5-VL-450M-ONNX'
 export const VISION_DTYPE = { embed_tokens: 'q4', vision_encoder: 'q4', decoder_model_merged: 'q4' } as const
 export const MAX_NEW_TOKENS = 180
 export const REPETITION_PENALTY = 1.15
+export const WIDEST_SHAPE = 2
+export const WORDS_PROMPT = 'Read out every word in this image exactly as it is written, line by line. Only the words, nothing else. If there are no words, answer NONE.'
+export const TILE_WIDTH = 1080
+export const TILE_HEIGHT = 540
+export const TILE_OVERLAP = 90
+export const MAX_TILES = 8
+export const WORDS_LIMIT = 1200
+export const WORDS_LABEL = 'words in it:'
 export const DESCRIBE_PROMPT = 'Describe what is in this image. Read out any text in it word for word. Then say what it means, or what the joke is if it is a meme.'
 export const SCENE_PROMPT = 'This is one scene of a video. In one or two sentences say what is on screen and what is happening. Read out any words on screen word for word.'
 export const SCENE_THRESHOLD = 0.3

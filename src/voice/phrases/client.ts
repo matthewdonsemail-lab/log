@@ -74,15 +74,18 @@ export function readPhrases(text: string, index: PhraseIndex, theirText = '', le
   const median = index.baseline.p50
   if (pairs.length < MIN_WORDS - 1) return { familiarity: null, floor, median, unfamiliar: [], newPhrasing: [], newWords: [], pass: true }
   const own = leaveOut ? tally(wordPairsOf(wordsOf(leaveOut))) : new Map<string, number>()
-  const familiarity = share(pairs, index.wordPairs, own)
+  const isNewSubject = (pair: string) => pair.split(' ').some((word) => usesOfWord(index, word) === 0)
+  const measured = pairs.filter((pair) => !isNewSubject(pair))
   const unfamiliar = [...new Set(pairs.filter((pair) => (index.wordPairs[pair] ?? 0) - (own.get(pair) ?? 0) < FAMILIAR_MIN_USES))]
-  const newWords = unfamiliar.filter((pair) => pair.split(' ').some((word) => usesOfWord(index, word) === 0))
-  const newPhrasing = unfamiliar.filter((pair) => !newWords.includes(pair))
+  const newWords = unfamiliar.filter(isNewSubject)
+  const newPhrasing = unfamiliar.filter((pair) => !isNewSubject(pair))
+  if (measured.length < MIN_WORDS - 1) return { familiarity: null, floor, median, unfamiliar, newPhrasing, newWords, pass: true }
+  const familiarity = share(measured, index.wordPairs, own)
   return { familiarity, floor, median, unfamiliar, newPhrasing, newWords, pass: familiarity >= floor }
 }
 
 export function phrasesLine(reading: PhraseReading): string {
-  if (reading.familiarity === null) return 'his phrasing: too short to measure'
+  if (reading.familiarity === null) return reading.newWords.length ? `his phrasing: too few words he has written to measure; new subject words, not counted against it: ${reading.newWords.slice(0, 8).join(', ')}` : 'his phrasing: too short to measure'
   const pct = (n: number) => `${Math.round(n * 100)}%`
   const newSubject = reading.newWords.length ? `; new subject words he has never written, not counted against it: ${reading.newWords.slice(0, 8).join(', ')}` : ''
   return `his phrasing: ${pct(reading.familiarity)} of its word pairs are ones he has written (his own floor ${pct(reading.floor)})${reading.newPhrasing.length ? `; never from him: ${reading.newPhrasing.slice(0, 8).join(', ')}` : ''}${newSubject}`

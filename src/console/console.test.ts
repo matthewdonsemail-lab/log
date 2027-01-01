@@ -138,7 +138,7 @@ describe("console loaders", () => {
   test("settings name the paths, each governor and the web console", () => {
     const data = loadConsoleSettings(7400);
     expect(data.paths).toEqual({ database: join(home, "state", "log.db"), runs: join(home, "runs"), accounts: join(home, "localAccounts.json"), env: join(home, ".env") });
-    expect(data.governors).toEqual([{ platform: "twitter", account: "fakeBird", day: "2026-11-13", requests: 12, writes: 3, writesPerDay: data.governors[0].writesPerDay, hourRequests: 2, cooldownSeconds: 0 }]);
+    expect(data.governors).toEqual([{ platform: "twitter", account: "fakeBird", day: "2026-11-13", requests: 12, requestsPerDay: 500, writes: 3, writesPerDay: data.governors[0].writesPerDay, hourRequests: 2, cooldownSeconds: 0 }]);
     expect(data.webConsole).toEqual({ command: "log console --web", url: "http://127.0.0.1:7400/console/start" });
   });
 

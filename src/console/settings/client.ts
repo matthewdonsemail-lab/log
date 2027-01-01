@@ -3,6 +3,7 @@ import { PLATFORMS } from "../../cli/runner/helpers/platforms.ts";
 import { userEnvPath } from "../../config/userEnv/index.ts";
 import { writesPerDayOf } from "../../directApi/engine/index.ts";
 import { governorCounts } from "../../directApi/governor/index.ts";
+import { governorDailyCap } from "../../directApi/governor/helpers/index.ts";
 import { localAccountsPath } from "../../accounts/store/index.ts";
 import { DEFAULT_CONSOLE_PORT } from "../screens/index.ts";
 import { consoleDbPath } from "../store/index.ts";
@@ -22,6 +23,7 @@ export function readConsoleGovernors(platforms: readonly string[] = PLATFORMS): 
     account: count.account,
     day: count.day,
     requests: count.requests,
+    requestsPerDay: governorDailyCap(count.platform),
     writes: count.writes,
     writesPerDay: writesPerDayOf(count.platform),
     hourRequests: count.hourRequests,

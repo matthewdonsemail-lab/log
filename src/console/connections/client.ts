@@ -6,7 +6,7 @@ import type { Platform } from "../../cli/runner/helpers/platforms.ts";
 import { localAccountsPath, readLocalAccounts, updateLocalAccount } from "../../accounts/store/index.ts";
 import { driverOrNull, isBrowserDriver } from "../../browser/driver/index.ts";
 import { readCheckRows } from "../accountCheck/index.ts";
-import { REQUESTS_PER_DAY, readConsoleGovernors } from "../settings/index.ts";
+import { readConsoleGovernors } from "../settings/index.ts";
 import { browserChoices, readConnectionAccounts } from "./helpers/accounts.ts";
 import { readExtensionStates } from "./helpers/extensions.ts";
 import type { ConnectionAccount, ConnectionGovernor, ConnectionsView, ConsoleAccount, ConsoleConnections } from "./types.ts";
@@ -36,7 +36,7 @@ function governorKey(platform: string, name: string): string {
 }
 
 export function readConnectionGovernors(): Map<string, ConnectionGovernor> {
-  return new Map(readConsoleGovernors().map((count) => [governorKey(count.platform, count.account), { requests: count.requests, requestsPerDay: REQUESTS_PER_DAY, writes: count.writes, writesPerDay: count.writesPerDay, hourRequests: count.hourRequests, cooldownSeconds: count.cooldownSeconds }]));
+  return new Map(readConsoleGovernors().map((count) => [governorKey(count.platform, count.account), { requests: count.requests, requestsPerDay: count.requestsPerDay, writes: count.writes, writesPerDay: count.writesPerDay, hourRequests: count.hourRequests, cooldownSeconds: count.cooldownSeconds }]));
 }
 
 export function readConnectionRows(env: Env = process.env, home = homedir()): ConnectionAccount[] {

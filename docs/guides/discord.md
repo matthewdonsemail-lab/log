@@ -1,6 +1,6 @@
 # discord
 
-A Discord account: session, DMs, servers, forums, search, reading, watching, sending, friend requests and deleting.
+A Discord account: session, DMs, servers, forums, search, reading, watching, sending, friend requests, deleting, and setting up the owner's own server.
 
 Written by `bun run docs:build` from the code, the skills and AGENTS.md. Not edited by hand: change the command's usage, its skill or the rule, and rebuild.
 
@@ -16,6 +16,7 @@ When the owner asks for one of these, follow its page step by step.
 | `getGuide({ useCase: "discord/forumPosts" })` | Going through a Discord forum for posts worth answering | "look at the <server> forum and find the one about <problem>", "go through the forum in <server> and tell me which posts to respond to", "list the posts in <server> #<forum>", "find posts in <server> asking for help with <thing>" |
 | `getGuide({ useCase: "discord/groupChatRead" })` | Reading a Discord group chat | "read the <group> chat over the last <N> hours", "what did <someone> set up in <group>" |
 | `getGuide({ useCase: "discord/memeReply" })` | Replying with a meme in a Discord chat | "respond with memes in the <chat>", "drop a meme in <chat> about that", "read <chat> and meme it" |
+| `getGuide({ useCase: "discord/ownServer" })` | Setting up the owner's own Discord server | "make the first community from my list", "set up my discord server", "customise my server", "add a channel to my community", "unhide the paid channel in my server", "one post a minute in that channel, and it has to be title, description, link" |
 | `getGuide({ useCase: "discord/serverReply" })` | Replying in a Discord server channel | "reply to <someone> in <server>", "answer him in the general", "message the guy in <server> #<channel> who mentioned me", "reply in the <server> server", "find what <someone> said in <server> and answer it" |
 | `getGuide({ useCase: "discord/serverSearch" })` | Finding a conversation in a Discord server | "find the conversation I had with <someone> in <server> about <thing>", "what did <someone> say in <server> about <thing>", "search <server> for <words>", "read through the <server> server and find <thing>" |
 | `getGuide({ useCase: "discord/voiceRoom" })` | Sitting in a Discord voice channel and hearing what is said | "join the voice chat in that server", "sit in their voice room and listen", "are people speaking in there?", "leave the voice chat" |
@@ -47,6 +48,8 @@ Each tool's own description carries its full usage, notes, live line and rules; 
 | `discordRoomLeave` | Leave the voice channel the account is in | `log discord room leave --account <accountName> [--approvedBy <who>] [--live] [--json]` |
 | `discordRoomLeaveLive` | Leave the voice channel the account is in, live on Discord | `log discord room leave --account <accountName> [--approvedBy <who>] [--live] [--json]` |
 | `discordRoomStatus` | Show the voice channel the account is in, who is there and what was… | `log discord room status --account <accountName> [--json]` |
+| `discordCommunity` | Make or customise the owner's own Discord server from a plan file | `log discord community --account <accountName> --plan <path> [--overGate] [--approvedBy <who>] [--live] [--json]` |
+| `discordCommunityLive` | Make or customise the owner's own Discord server from…, live on Discord | `log discord community --account <accountName> --plan <path> [--overGate] [--approvedBy <who>] [--live] [--json]` |
 | `discordPosts` | A forum's posts | `log discord posts --account <accountName> --channel "<server> #<forum>" [--limit <n>] [--archived <true\|false>] [--json]` |
 | `discordSearch` | Search a whole server, or one DM or group DM | `log discord search --account <accountName> (--server <name> \| --with <name\|id>) --query "<words>" [--channel "<server> #<channel>"] [--from <name>] [--limit <n>] [--json]` |
 | `discordRead` | One chat's messages by its name | `log discord read --account <accountName> --channel <id\|name> [--limit <n>] [--after <id> \| --before <id>] [--noMedia] [--json]` |
@@ -94,14 +97,51 @@ A Discord server is not a group DM. A group DM is a private chat of a few people
 - **Skim a busy channel:** `discordRead` with `noMedia` reads text only. Without it, images are saved and voice notes transcribed first: most of a minute for 400 messages of "pennyserver #general".
 - **Never run a script over saved output.** When an answer isn't enough, the tool is missing a flag: add it, don't filter a dump.
 
+### Making or changing the owner's own server
+
+`discordCommunity` { account, plan } takes a plan file and makes the owner's own server match it. The dry run reads the server and lists each step; `discordCommunityLive` does them when the owner asked. The same file run again does only what differs, so a change to the server is a change to its plan.
+
+```yaml
+server: Pennyserver
+icon: ./icon.png
+channels:
+  - name: welcome
+    topic: what this is and where to start
+  - name: free-resources
+    category: Library
+    slowmode: 60
+    format: [title, description, link]
+  - name: help
+    topic: one message per problem
+    pinned: |
+      **the rules for this chat**
+      - one message per problem
+      - answer in a thread under it
+  - name: staff
+    hidden: true
+```
+
+- `hidden` keeps everyone but the owner out, `readOnly` means only the owner posts (an announcements channel, say). Left out, what the server has is kept.
+- `slowmode` is the seconds someone waits between posts. `format` is the lines a post has to have, in order: the first line, the last line, and anything between. `link` can only be last. Discord's own AutoMod blocks any other post before it shows and tells the person the format, so it works with log off.
+- Neither touches the owner or people who manage the server, so the owner can't see a block by posting himself.
+- A format lists every other channel as exempt. After adding a channel in the app, put it in the plan and run the plan again, or the format applies there too.
+- `pinned` is one message or a list, posted as the owner and pinned. Change its text and the same message is edited. A message is found again by its first line, or else as the pinned one left over. `#channel` in it becomes a link.
+- `was` is the name a channel has now: it is renamed and keeps its messages. The channels are put in the order they are in the plan.
+- A live run that posts or edits a pinned message needs `overGate: true`, given only when the owner said their server's posts can go over the voice gate (rule 137).
+- `threads: false` stops people opening threads. Use it with `format`: Discord reads thread replies against the format too and would block them.
+- A channel changed to another kind is put away hidden as `<name>-old` and a new one takes its name. Once the owner confirms, `remove: [<name>-old]` at the top of the plan deletes it for good, only when it is empty.
+- Nothing else is deleted. A channel the plan no longer names stays as it is, and a server someone else owns is never touched.
+- Forums, announcement, stage and media channels go last, so a refusal there leaves the rest done. Discord may want the Community setting for them, which the owner turns on in the app.
+- If Discord stops answering while the server is being made, run `discordServers` before running it again, or there can be two.
+
 ### Hard boundaries
 
 1. Reading sends nothing. Answering in a server is [serverReply](../../docs/useCases/discord/serverReply.md); every send keeps its gates (rules 8, 94, 137).
 2. Every request counts on the account's governor. A 429 or a refusal stops the run and the account pauses; nothing retries (rule 94).
 3. A server channel, post or thread is named, never passed by its id (rule 154).
-4. A server is its owner's room. Its rules hold: no selling or promoting where the owner said not to.
+4. Someone else's server is its owner's room. Its rules hold: no selling or promoting where the owner said not to.
 
-Code: `python/discordApi/engine.py` (`servers_of`, `channels_of`, `posts_of`, `search_of`), `src/cli/discord/index.ts` (`discordServersCommand`, `discordChannelsCommand`, `discordPostsCommand`, `discordSearchCommand`). Plays: [forumPosts](../../docs/useCases/discord/forumPosts.md), [serverSearch](../../docs/useCases/discord/serverSearch.md), [serverReply](../../docs/useCases/discord/serverReply.md).
+Code: `python/discordApi/engine.py` (`servers_of`, `channels_of`, `posts_of`, `search_of`, `community_of`), `src/discord/community/`, `src/cli/discord/community/index.ts` (`discordCommunityCommand`), `src/cli/discord/index.ts` (`discordServersCommand`, `discordChannelsCommand`, `discordPostsCommand`, `discordSearchCommand`). Plays: [forumPosts](../../docs/useCases/discord/forumPosts.md), [serverSearch](../../docs/useCases/discord/serverSearch.md), [serverReply](../../docs/useCases/discord/serverReply.md).
 
 ## The rules these tools fall under
 

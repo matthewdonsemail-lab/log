@@ -63,6 +63,7 @@ export const DIRECT_ROUTES: Readonly<Record<string, DirectRoute>> = {
   discordSearch: { platform: 'discord', library: 'endcord', only: true, surface: 'messages', method: 'search', when: 'search (a whole server, messages/search)', seam: 'directDiscord' },
   discordWatch: { platform: 'discord', library: 'endcord', only: true, surface: 'gateway', method: 'Gateway', when: 'watch (Discord pushes each message over wss://gateway.discord.gg, nothing polled)', seam: 'directDiscordLive' },
   discordRoom: { platform: 'discord', library: 'endcord', only: true, surface: 'gateway', method: 'voice.Gateway', when: 'room join --live (the server list and that server\'s channels to find the voice channel, then the watch\'s gateway asks for the room and the voice connection opens with the microphone off), room leave --live and room status', seam: 'directDiscord' },
+  discordCommunity: { platform: 'discord', library: 'endcord', only: true, surface: 'servers', method: 'request', when: 'community (the server list and the owned server\'s channels, then --live makes the server, its channels and their settings)', seam: 'directDiscord' },
   discordVoice: { platform: 'discord', library: 'endcord', only: true, surface: 'messages', method: 'send_voice_message', when: 'voice --live (a voice note in the voice cloned from the owner, flags 8192)', seam: 'directDiscord' },
   discordReact: { platform: 'discord', library: 'endcord', only: true, surface: 'messages', method: 'send_reaction', when: 'react --live (--remove takes it off)', seam: 'directDiscord' },
   discordSend: { platform: 'discord', library: 'endcord', only: true, surface: 'messages', method: 'send_message', when: 'send --live', seam: 'directDiscord' },
@@ -169,7 +170,7 @@ export function platformStateRoot(platform: string): string {
 }
 
 export function allEngineStates(now: Date = new Date()): LocalEngineState[] {
-  const others = PLATFORMS.filter((p) => p !== 'facebook' && p !== 'twitter').flatMap((p) => localEngineStates(platformStateRoot(p), now).map((s) => ({ ...s, account: `${p} ${s.account}`, writesPerDay: writesPerDayOf(p) })))
+  const others = PLATFORMS.filter((p) => p !== 'facebook' && p !== 'twitter').flatMap((p) => localEngineStates(platformStateRoot(p), now).map((s) => ({ ...s, account: `${p} ${s.account}`, writesPerDay: writesPerDayOf(p), requestsPerDay: governorDailyCap(p) })))
   return [...localEngineStates(fbkStateRoot(), now), ...localEngineStates(twitterStateRoot(), now).map((s) => ({ ...s, account: `twitter ${s.account}`, writesPerDay: writesPerDayOf('twitter') })), ...others]
 }
 
@@ -222,7 +223,7 @@ export function engineContext(states: LocalEngineState[] = allEngineStates(), no
   const lines = ['log-cli accounts: each one\'s session (the platform\'s own answer) and what its governor allowed today:']
   for (const s of states) {
     const pause = s.cooldownSeconds > 0 ? `, PAUSED ${Math.ceil(s.cooldownSeconds / 60)} min (governor cooldown)` : ''
-    const used = s.day === today ? `${s.today}/${dailyCap} requests, ${s.mutations}/${s.writesPerDay ?? WRITES_PER_DAY_DEFAULT} writes today` : 'no requests today'
+    const used = s.day === today ? `${s.today}/${s.requestsPerDay ?? dailyCap} requests, ${s.mutations}/${s.writesPerDay ?? WRITES_PER_DAY_DEFAULT} writes today` : 'no requests today'
     const open = s.session ? `, its one session open (pid ${s.session.pid} since ${localClock(s.session.since)}, ${s.session.calls} calls)` : ''
     lines.push(`  ${s.account}: session ${s.sessionState ?? 'not read yet'}${s.checkedAt ? ` (${localClock(s.checkedAt)})` : ''}, ${used}${pause}${open}`)
   }

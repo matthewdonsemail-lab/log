@@ -11,11 +11,11 @@ const ROOM: ChannelMessage[] = [
 ]
 
 describe('how a person answers in a server channel', () => {
-  test('an answer of more than two lines is too long', () => {
-    expect(channelHabitsOf('one\ntwo\nthree', ROOM, '100', NOW).tooLong).toBe(true)
-    expect(channelHabitsOf('one\ntwo', ROOM, '100', NOW).tooLong).toBe(false)
+  test('an answer of more than five lines is too long', () => {
+    expect(channelHabitsOf('one\ntwo\nthree\nfour\nfive\nsix', ROOM, '100', NOW).tooLong).toBe(true)
+    expect(channelHabitsOf('one\ntwo\nthree\nfour\nfive', ROOM, '100', NOW).tooLong).toBe(false)
     expect(channelHabitsOf('<@1> one\n\ntwo', ROOM, null, NOW).lines).toBe(2)
-    expect(channelHabitsOf('<@111111111111111111>\none\ntwo', ROOM, null, NOW).tooLong).toBe(true)
+    expect(channelHabitsOf('<@111111111111111111>\none\ntwo\nthree\nfour\nfive', ROOM, null, NOW).tooLong).toBe(true)
   })
 
   test('an answer that says what others already told them repeats, and names who said it', () => {

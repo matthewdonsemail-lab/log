@@ -1,6 +1,6 @@
 import { getState, putState } from '../../storage/state/index'
 import { passKey } from '../passes/index'
-import { CALIBRATION_KEY, DEFAULT_THRESHOLD, HELD_OUT_PASS, NEAREST_HIGH, NEAREST_LOW, NEW_SUBJECT_LIKE_HIM, NOT_HERE_COST, RULE_HIT_COST, SCORE_WEIGHTS, SIGNAL_FIX, SIGNAL_WORDS, THRESHOLD_CEILING, THRESHOLD_FLOOR, VERDICTS_KEPT } from './types'
+import { CALIBRATION_KEY, DEFAULT_THRESHOLD, HELD_OUT_PASS, KNOWS_SUBJECT, NEAREST_HIGH, NEAREST_LOW, NEW_SUBJECT_LIKE_HIM, NOT_HERE_COST, OFF_TOPIC, RULE_HIT_COST, SCORE_WEIGHTS, SIGNAL_FIX, SIGNAL_WORDS, THRESHOLD_CEILING, THRESHOLD_FLOOR, VERDICTS_KEPT } from './types'
 import type { Calibration, ScoreRow, ScoreSignals, SignalName, Verdict, VoiceScore } from './types'
 
 export interface ScoreInput {
@@ -10,6 +10,7 @@ export interface ScoreInput {
   inContext: number
   answerRequired: boolean
   nobodyToAnswer?: boolean
+  contextGiven?: boolean
   fitsTheRoom?: number | null
   buildsOn: number | null
   firstContact?: boolean
@@ -20,7 +21,7 @@ export interface ScoreInput {
   phrases?: { familiarity: number | null; floor: number; median?: number }
   notHere?: string[]
   aiTells?: { score: number; p50: number; p99: number; hits: unknown[]; closest: unknown[]; skipped?: string }
-  conventions?: { value: number | null }
+  conventions?: { value: number | null; flagged?: boolean }
   nearestCosine?: number | null
   convergence?: number | null
   theyWrote?: boolean
@@ -29,6 +30,8 @@ export interface ScoreInput {
 const clamp = (n: number) => Math.max(0, Math.min(1, n))
 const mean = (values: number[]) => values.reduce((a, b) => a + b, 0) / values.length
 
+const answerCounts = (input: Pick<ScoreInput, 'answerRequired' | 'contextGiven' | 'nobodyToAnswer'>) => (input.answerRequired || input.contextGiven === true) && !input.nobodyToAnswer
+
 export function signalsOf(input: ScoreInput): ScoreSignals {
   const phrasing = input.phrases && input.phrases.familiarity !== null ? clamp(input.phrases.familiarity / Math.max(input.phrases.median ?? input.phrases.floor, 0.01) - NOT_HERE_COST * (input.notHere?.length ?? 0)) : input.notHere?.length ? clamp(1 - NOT_HERE_COST * input.notHere.length) : null
   const nearest = typeof input.nearestCosine === 'number' ? clamp((input.nearestCosine - NEAREST_LOW) / (NEAREST_HIGH - NEAREST_LOW)) : null
@@ -36,17 +39,19 @@ export function signalsOf(input: ScoreInput): ScoreSignals {
   const closeness = ai && !ai.skipped && ai.closest.length ? (ai.score <= ai.p50 ? 1 : ai.score >= ai.p99 ? 0 : (ai.p99 - ai.score) / Math.max(ai.p99 - ai.p50, 1e-6)) : null
   const notAiTell = input.conventions ? (input.conventions.value === null ? null : clamp(input.conventions.value)) : ai ? (closeness === null && !ai.hits.length ? null : clamp((closeness ?? 1) - RULE_HIT_COST * ai.hits.length)) : null
   const subqVoice = mean([input.voice, input.friendLike, ...(input.toThem === null ? [] : [input.toThem])])
-  const owed = [...(input.answerRequired && !input.nobodyToAnswer ? [input.inContext] : []), ...(typeof input.fitsTheRoom === 'number' ? [input.fitsTheRoom] : []), ...(input.buildsOn === null ? [] : [input.buildsOn])]
+  const owed = [...(answerCounts(input) ? [input.inContext] : []), ...(typeof input.fitsTheRoom === 'number' ? [input.fitsTheRoom] : []), ...(input.buildsOn === null ? [] : [input.buildsOn])]
   const signals: ScoreSignals = { phrasing, nearest, notAiTell, subqVoice, answersThem: owed.length ? mean(owed) : null, convergence: typeof input.convergence === 'number' ? clamp(input.convergence) : null }
   const newSubject = !owed.length && notAiTell !== null && notAiTell >= NEW_SUBJECT_LIKE_HIM
-  return newSubject && nearest !== null && nearest < scoreOf({ ...signals, nearest: null }, [], 0).score ? { ...signals, nearest: null } : signals
+  const knowsSubject = answerCounts(input) && input.inContext >= KNOWS_SUBJECT && subqVoice >= KNOWS_SUBJECT && !input.conventions?.flagged && !ai?.hits.length
+  return (newSubject || knowsSubject) && nearest !== null && nearest < scoreOf({ ...signals, nearest: null }, [], 0).score ? { ...signals, nearest: null } : signals
 }
 
-export function hardBlocks(input: Pick<ScoreInput, 'neverSays' | 'watermark' | 'scrambler' | 'firstContact' | 'openerOnly' | 'theyWrote'>, openerPass = 0.7): string[] {
+export function hardBlocks(input: Pick<ScoreInput, 'neverSays' | 'watermark' | 'scrambler' | 'firstContact' | 'openerOnly' | 'theyWrote' | 'inContext' | 'answerRequired' | 'contextGiven' | 'nobodyToAnswer'>, openerPass = 0.7): string[] {
   const out: string[] = []
   if (input.neverSays.length) out.push(`a phrase the owner never says: ${input.neverSays.join(', ')}`)
   if (input.watermark.level === 'artifacts') out.push('AI artifacts in the text (watermark)')
   if (input.scrambler?.suspicious) out.push(`${input.scrambler.suspicious} hidden or lookalike character(s)`)
+  if (answerCounts(input) && input.inContext < OFF_TOPIC) out.push(`not about what they said (inContext ${input.inContext.toFixed(2)})`)
   if (input.firstContact && !input.theyWrote && input.openerOnly < openerPass) out.push(`a first message with an ask in it (openerOnly ${input.openerOnly.toFixed(2)})`)
   return out
 }

@@ -7,6 +7,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { platformStateRoot, writeLocalSession, writesPerDayOf } from '../../directApi/engine/index'
+import { governorDailyCap, governorHourlyCap } from '../../directApi/governor/helpers/index'
 import { SOCIAL_ACCOUNTS, engineRoute, toFacebookAccount } from '../socialAccount/index'
 import type { FacebookAccount, SocialAccountRow } from '../socialAccount/index'
 import { AccountStoreError } from '../../accounts/store/index'
@@ -121,7 +122,7 @@ function spawnPlatformEngine(shape: PlatformShape, account: PlatformAccount, req
     const refreshedPath = join(dir, 'refreshed.json')
     const handoff = sessionFiles(shape, account, dir)
     const spec = join(dir, 'spec.json')
-    const base = { ...request, account: account.accountName, platform: shape.platform, route: routed.route, browserDriver: driverOrNull(account), stateRoot: platformStateRoot(shape.platform), writesPerDay: writesPerDayOf(shape.platform) }
+    const base = { ...request, account: account.accountName, platform: shape.platform, route: routed.route, browserDriver: driverOrNull(account), stateRoot: platformStateRoot(shape.platform), writesPerDay: writesPerDayOf(shape.platform), requestsPerDay: governorDailyCap(shape.platform), requestsPerHour: governorHourlyCap(shape.platform) }
     const body = { ...base, ...handoff.spec, refreshedPath, ...(trace ? { trace } : {}) }
     const hosted = hostedRun(shape, account, request, () => ({ ...base, ...handoff.files(), refreshedPath, ...(trace ? { trace } : {}) }), refreshedPath)
     if (hosted) return hosted
@@ -184,7 +185,7 @@ function spawnPlatformEngineLive(shape: PlatformShape, account: PlatformAccount,
   const refreshedPath = join(dir, 'refreshed.json')
   const handoff = sessionFiles(shape, account, dir)
   const spec = join(dir, 'spec.json')
-  writeFileSync(spec, JSON.stringify({ ...request, account: account.accountName, platform: shape.platform, route: routed.route, browserDriver: driverOrNull(account), stateRoot: platformStateRoot(shape.platform), writesPerDay: writesPerDayOf(shape.platform), ...handoff.spec, refreshedPath, ...(trace ? { trace } : {}) }), { mode: 0o600 })
+  writeFileSync(spec, JSON.stringify({ ...request, account: account.accountName, platform: shape.platform, route: routed.route, browserDriver: driverOrNull(account), stateRoot: platformStateRoot(shape.platform), writesPerDay: writesPerDayOf(shape.platform), requestsPerDay: governorDailyCap(shape.platform), requestsPerHour: governorHourlyCap(shape.platform), ...handoff.spec, refreshedPath, ...(trace ? { trace } : {}) }), { mode: 0o600 })
   return new Promise((resolve) => {
     const child = spawn(enginePython(), ['-u', shape.engine, spec], { windowsHide: true })
     let buffer = ''

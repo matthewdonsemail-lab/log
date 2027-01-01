@@ -9,7 +9,7 @@ import { transcriptOfHash } from './helpers/speech'
 import { runVoiceQueue } from '../voiceQueue/machine'
 import type { VoiceQueueDeps } from '../voiceQueue/types'
 import type { Tools } from './helpers/ffmpeg'
-import { DESCRIBER_HEARTBEAT_MS, LINE_LIMIT, MEMORY_CEILING_MB, MODEL_RETRY_MS, QUEUE_FULL_DETAIL, QUEUE_LIMIT, SCENE_PROMPT, VISUAL_KINDS } from './types'
+import { DESCRIBER_HEARTBEAT_MS, LINE_LIMIT, MEMORY_CEILING_MB, MODEL_RETRY_MS, QUEUE_FULL_DETAIL, QUEUE_LIMIT, SCENE_PROMPT, VISUAL_KINDS, WORDS_LABEL } from './types'
 import type { Describer, MediaKind, MediaRow, Scene, Speech, Transcriber } from './types'
 
 const IMAGE = /\.(png|jpe?g|webp|bmp|gif)$/i
@@ -159,7 +159,9 @@ export async function describeRow(row: MediaRow, describer: Describer | Understa
     models = video.models
   } else if (onDisk || current.preview) {
     const seen = await describeWith(deps.describers, onDisk ? current.path! : new Uint8Array(current.preview!))
-    description = `${current.kind}: ${seen.text}${onDisk ? '' : ' (described from its kept preview)'}`
+    const reader = onDisk ? deps.describers.find((d) => d.model === seen.model && d.words) : undefined
+    const words = await reader?.words?.(current.path!).catch(() => '')
+    description = `${current.kind}: ${seen.text}${onDisk ? '' : ' (described from its kept preview)'}${words ? `\n${WORDS_LABEL} ${words}` : ''}`
     models = [seen.model]
   } else throw new Error(`the file isn't on disk at ${current.path ?? '(none)'} and no preview was kept`)
   const labelled = description

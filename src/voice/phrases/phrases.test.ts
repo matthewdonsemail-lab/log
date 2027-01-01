@@ -19,7 +19,7 @@ describe('the owner phrasing', () => {
   })
 
   test('a draft in his own word pairs passes and one in pairs he never wrote fails', () => {
-    const index = buildPhraseIndex(OWNER)
+    const index = buildPhraseIndex([...OWNER, 'week the is in', 'same a win or', 'lose in wild'])
     expect(readPhrases('yo lad whats the craic thats mad', index).pass).toBe(true)
     const foreign = readPhrases('a pageant in the same week is wild win or lose', index)
     expect(foreign.pass).toBe(false)
@@ -48,5 +48,17 @@ describe('the owner phrasing', () => {
     expect(reading.newWords).toContain('the datamart')
     expect(reading.newPhrasing).not.toContain('the datamart')
     expect(phrasesLine(reading)).toContain('new subject words he has never written, not counted against it')
+  })
+
+  test('technical words do not lower the measured share, and a draft made almost only of them is not measured', () => {
+    const index = buildPhraseIndex([...OWNER, ...OWNER, ...OWNER])
+    const plain = readPhrases('yo lad whats the craic what are you building', index)
+    const technical = readPhrases('yo lad whats the craic what are you building libx264 crf heartbeat payload', index)
+    expect(technical.newWords.length).toBeGreaterThan(2)
+    expect(technical.familiarity).toBe(plain.familiarity)
+    const allNew = readPhrases('set crf then preset slow under libx264', index)
+    expect(allNew.familiarity).toBeNull()
+    expect(allNew.pass).toBe(true)
+    expect(phrasesLine(allNew)).toContain('not counted against it')
   })
 })

@@ -20,7 +20,7 @@ def emit_live(event: dict[str, Any]) -> None:
 
 
 def reader(spec: dict[str, Any]) -> Callable[[], None]:
-    governor = kit.governor_for(spec["stateRoot"], spec["account"], spec.get("writesPerDay"), read=True)
+    governor = kit.governor_for(spec["stateRoot"], spec["account"], spec.get("writesPerDay"), read=True, requests_per_day=spec.get("requestsPerDay"), requests_per_hour=spec.get("requestsPerHour"))
     return lambda: governor.before_request(is_mutation=False, quiet=True)
 
 

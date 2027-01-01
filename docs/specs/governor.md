@@ -10,7 +10,7 @@ Every platform account's governor counts what it sent today (requests, writes, t
 
 ### REQ-GOVERNOR-01: One command shows every account's count
 
-`log governor show` (MCP `governorShow`) lists every account on every platform that has a governor count, or one platform's with `--platform`: its requests out of 500, its writes out of the platform's daily writes, this hour's requests, the day, any cooldown, and its last reset as a log.db ledger row.
+`log governor show` (MCP `governorShow`) lists every account on every platform that has a governor count, or one platform's with `--platform`: its requests out of the platform's daily requests, its writes out of the platform's daily writes, this hour's requests, the day, any cooldown, and its last reset as a log.db ledger row.
 
 Checked by: code and SubQ
 

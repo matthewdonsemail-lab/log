@@ -22,6 +22,7 @@ With no prompt hook, getGuide({ ask }) routes the owner's words to the one that 
 | `getGuide({ useCase: "discord/forumPosts" })` | Going through a Discord forum for posts worth answering |
 | `getGuide({ useCase: "discord/groupChatRead" })` | Reading a Discord group chat |
 | `getGuide({ useCase: "discord/memeReply" })` | Replying with a meme in a Discord chat |
+| `getGuide({ useCase: "discord/ownServer" })` | Setting up the owner's own Discord server |
 | `getGuide({ useCase: "discord/serverReply" })` | Replying in a Discord server channel |
 | `getGuide({ useCase: "discord/serverSearch" })` | Finding a conversation in a Discord server |
 | `getGuide({ useCase: "discord/voiceRoom" })` | Sitting in a Discord voice channel and hearing what is said |
@@ -130,7 +131,7 @@ Each tool's description names its guide. Load it with `getGuide({ topic })` befo
 | `xInbox` | Reading an X account's DMs and X Chat as one inbox, synced by sequence id, and watching X Chat live |
 | `xSending` | Sending as an X account: original posts with a video or images, dms one message per line, replies, quotes, likes, deleting a post, follows, lists, queues and voice notes |
 | `xAccount` | An X account's session: saving and checking its cookies, who follows whom, its notifications (who liked, reposted, replied to, quoted or followed it), what the owner did on it himself by hand, and reading one person's posts |
-| `discord` | A Discord account: session, DMs, servers, forums, search, reading, watching, sending, friend requests and deleting |
+| `discord` | A Discord account: session, DMs, servers, forums, search, reading, watching, sending, friend requests, deleting, and setting up the owner's own server |
 | `reddit` | A Reddit account: its session, reading subreddits, the home feed and posts with their comments, and posting, commenting and voting |
 | `slack` | A Slack account: its session and workspaces, chats, reading, the live websocket watch and sending |
 | `linkedin` | A LinkedIn account: saving its cookies, checking its session, posting or deleting its own posts, inviting people LinkedIn suggests, liking and reposting posts, seeing how its own posts are doing, and reading and writing in its conversations |
