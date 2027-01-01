@@ -77,7 +77,7 @@ never through `tail`/`head` (the PreToolUse hook refuses it).
 
 ## The check
 
-`bun run check:agentHooks` (lefthook pre-commit and pre-push) refuses a commit
+`bun run check:agentHooks` (in `check:gates`, which CI runs) fails
 when the hooks, the CLI and the MCP tools drift apart: what it checks is in the
 spec, [Agent hooks](../../docs/specs/agentHooks.md). It also refuses a
 `.mcp.json` or a server name that differ from `MCP_SERVER_NAME`. Hook scripts

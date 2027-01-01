@@ -5,12 +5,15 @@ description: Write the day-log entry every log-cli commit needs, in the private 
 
 # commitLog
 
+The hooks that wrote the day log are off since 2027-01-01, at the owner's word, so
+a commit needs no entry. This is how it works when run by hand.
+
 The day log is the running record of the work, one entry per commit. It is
 private: the repo is public, and day logs quote requests, people and infra
 steps. It lives in `LOG_DEVLOG_DIR` (default `~/.logCli/devlog/`), one file per
 day, `<date>.md` (the day in UTC, newest entry at the bottom), and `log.md` in
-the same folder is the index of every day, newest first. lefthook's commit-msg
-hook (`lefthook.yml`) runs `scripts/commitLog/commitLog.mjs --message <file>`, which uses
+the same folder is the index of every day, newest first.
+`node scripts/commitLog/commitLog.mjs --message <file>` writes an entry, using
 `scripts/commitLog/astSummary.mjs`:
 
 - `.ts` / `.mjs` files are parsed with the TypeScript compiler API.
@@ -64,8 +67,8 @@ GIT_CONFIG_COUNT=0 git commit -m "..."
 A pending template left by a stopped commit is filled from the message's three
 lines when the next commit carries them, so it is never written twice.
 
-The pending entry is kept per checkout in `<devlog>/.pending/`, and lefthook's
-post-commit clears it once the commit lands, so a commit stopped by a later
+The pending entry is kept per checkout in `<devlog>/.pending/`, and
+`--committed` clears it once the commit lands, so a commit stopped by a later
 hook keeps its written entry. If you change code after the entry was written,
 the hook updates the AST block in place and stops once more. Re-read your What
 changed line and commit again.
