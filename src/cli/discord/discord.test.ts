@@ -513,17 +513,13 @@ describe("log discord send reads the copy for AI artifacts (rule 111)", () => {
 });
 
 const REFUSAL_SCRIPT = `
-import json, sys, types
+import json, sys
 sys.path.insert(0, "python")
-fake = types.ModuleType("endcord.message")
-fake.prepare_messages = lambda raw: raw
-sys.modules["endcord"] = types.ModuleType("endcord")
-sys.modules["endcord.message"] = fake
 from discordApi import engine
 engine.time.sleep = lambda s: None
 
 def msg(i):
-    return {"id": str(i), "timestamp": "t", "username": "u", "global_name": "U", "user_id": "2", "content": "m" + str(i)}
+    return {"id": str(i), "timestamp": "t", "author": {"id": "2", "username": "u", "global_name": "U"}, "content": "m" + str(i)}
 
 class Fake:
     my_id = "1"
