@@ -36,6 +36,17 @@ def guild_subscriptions(guilds: list[dict[str, Any]], chunk: int = 50) -> list[d
     return [{"op": 37, "d": {"subscriptions": {gid: {"typing": True, "activities": False, "threads": True} for gid in ids[i : i + chunk]}}} for i in range(0, len(ids), chunk)]
 
 
+def open_session(identity: dict[str, Any]) -> Any:
+    from curl_cffi.requests import AsyncSession
+
+    return AsyncSession(impersonate=browserIdentity.impersonate_of(identity))
+
+
+def socket_headers(identity: dict[str, Any]) -> dict[str, str]:
+    named = identity["headers"]
+    return {"User-Agent": named["user-agent"], "Origin": browserIdentity.ORIGIN, "Accept-Language": named.get("accept-language") or "en-US,en;q=0.9", "Cache-Control": "no-cache", "Pragma": "no-cache"}
+
+
 class BrowserGateway:
     def __init__(self, token: str, identity: dict[str, Any], launched: dict[str, str], session_factory: Any = None) -> None:
         self.token = token
@@ -95,15 +106,10 @@ class BrowserGateway:
         self.stopping = True
 
     def session(self) -> Any:
-        if self.session_factory:
-            return self.session_factory()
-        from curl_cffi.requests import AsyncSession
-
-        return AsyncSession(impersonate=browserIdentity.impersonate_of(self.identity))
+        return self.session_factory() if self.session_factory else open_session(self.identity)
 
     def headers(self) -> dict[str, str]:
-        named = self.identity["headers"]
-        return {"User-Agent": named["user-agent"], "Origin": browserIdentity.ORIGIN, "Accept-Language": named.get("accept-language") or "en-US,en;q=0.9", "Cache-Control": "no-cache", "Pragma": "no-cache"}
+        return socket_headers(self.identity)
 
     async def run(self) -> None:
         inflator = zlib.decompressobj()

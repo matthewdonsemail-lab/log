@@ -40,6 +40,7 @@ The same tools join a call that is running in a DM or a group chat: `discordRoom
 
 - **Only the room the owner named.** Joining is a live action people in the room can see: the account shows up in the voice channel. Join only when he asked for that room.
 - **The microphone stays off.** This play never speaks. Speaking in a room is a separate thing the owner asks for.
+- **The sound takes the account's own route.** With a SOCKS5 proxy that carries UDP the sound goes through it. With any other proxy the join is refused before Discord is asked, and the answer says why.
 - **One connection.** The room is joined on the account's one live Discord connection, the one the watcher holds (rule 105). With no watcher running the join answers that, and nothing else is opened in its place.
 - **What is kept.** Each stretch of speech is a small audio file in the account's private folder under `~/.logCli`, named by time and speaker, with its text in log.db. The audio goes to AssemblyAI to be turned into text and nowhere else.
 - **Words are on by default.** Each stretch of speech is turned into text through AssemblyAI as it lands, and `discordRoomStatus` shows who said what. A stretch with no words in it shows as not text.
