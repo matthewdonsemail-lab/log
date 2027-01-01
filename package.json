@@ -96,7 +96,7 @@
     "check:docs": "bun scripts/docs/buildDocs.ts --check && bun scripts/docs/releasesTable.ts --check",
     "browsers:docs": "bun scripts/checks/checkBrowserParity.ts --write",
     "errors:export": "bun bin/log.ts errors --json > python/errors/errorCatalog.json && bun bin/log.ts errors --markdown > docs/errorCatalog.md",
-    "check:gates": "bun run check:privacy && bun run check:cards && bun run check:noComments && bun run check:twikitTransport && bun run check:reverseChudTransport && bun run check:oneIdentity && bun run check:identityGate && bun run check:noHardcoding && bun run check:linkedinTransport && bun run check:slackTransport && bun run check:instagramTransport && bun run check:platforms && bun run check:firstClass && bun run check:platformSchemas && bun run check:messageTypes && bun run check:agnostic && bun run check:agentWording && bun run check:docLinks && bun run check:platformNeutral && bun run check:naming && bun run check:layout && bun run check:oneDatabase && bun run check:hiddenWindows && bun run check:browsers && bun run check:consoleParity && bun run check:agentHooks && bun run check:docs && bun run check:siteDocs && bun run check:siteSkills && bun run check:specs",
+    "check:gates": "bun run check:privacy && bun run check:cards && bun run check:noComments && bun run check:twikitTransport && bun run check:reverseChudTransport && bun run check:oneIdentity && bun run check:identityGate && bun run check:oneConnection && bun run check:noHardcoding && bun run check:linkedinTransport && bun run check:slackTransport && bun run check:instagramTransport && bun run check:platforms && bun run check:firstClass && bun run check:platformSchemas && bun run check:messageTypes && bun run check:agnostic && bun run check:agentWording && bun run check:docLinks && bun run check:platformNeutral && bun run check:naming && bun run check:layout && bun run check:oneDatabase && bun run check:hiddenWindows && bun run check:browsers && bun run check:consoleParity && bun run check:agentHooks && bun run check:docs && bun run check:siteDocs && bun run check:siteSkills && bun run check:specs",
     "check": "bun run check:gates && bun run typecheck && bun run test",
     "prepare": "bun scripts/git/installHooks.ts",
     "check:siteDocs": "node scripts/docs/syncSiteDocs.mjs --check",
@@ -107,6 +107,7 @@
     "check:specs": "bun scripts/checks/checkSpecs.ts",
     "check:oneIdentity": "bun scripts/checks/checkOneIdentity.ts",
     "check:identityGate": "bun scripts/checks/checkIdentityGate.ts",
+    "check:oneConnection": "bun scripts/checks/checkOneConnection.ts",
     "check:noHardcoding": "bun scripts/checks/checkNoHardcoding.ts",
     "check:reverseChudTransport": "bun scripts/checks/checkReverseChudTransport.ts"
   },

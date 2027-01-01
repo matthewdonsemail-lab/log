@@ -62,16 +62,17 @@ from browser import proxyGate
 
 ### A new platform
 
-- Step 1 is the platform's internal API, not a browser: `log new platform <name>` (without `--library`) searches GitHub for the closest clients of it and lists them. Read their code for the real internal endpoint names, vendor the closest into `vendor/<folder>`, switch its HTTP to curl_cffi (as `vendor/twikit` and `check:twikitTransport` do), then run it again with `--library vendor/<folder>`.
+- Do this first: build the curl_cffi session into the platform's client itself, on the account's identity and route (`python/identity/`). Never subclass or swap a library's networking: `check:oneConnection` refuses it.
+- Step 1 is the platform's internal API, not a browser: `log new platform <name>` finds its closest clients on GitHub. Read their real endpoint names, vendor the closest into `vendor/<folder>`, then run it again with `--library vendor/<folder>`.
 - `log new platform <name> --apply` (MCP `newPlatform`) writes and wires the server side: session, command, MCP tool, engine, routes and docs.
-- It also makes the console pieces itself: the Connections card, the logo (from `simple-icons` when it has one, through `brandIconOf` in `site/apps/web/src/lib/brandIcons.ts`), the Events and Platforms logo, and a starter preview of the session check (`sessionCheckDemo` in `PLATFORM_DEMOS`). As the platform gains actions, show them in its preview.
-- Anything it couldn't make is listed under `!!! <Label> IS NOT FINISHED`. Make every one in the same pass:
+- It also makes the console pieces: the Connections card, the logo (from `simple-icons` when it has one, through `brandIconOf` in `site/apps/web/src/lib/brandIcons.ts`), the Events and Platforms logo, and a starter preview of the session check (`sessionCheckDemo` in `PLATFORM_DEMOS`). Show new actions in its preview.
+- What it couldn't make is under `!!! <Label> IS NOT FINISHED`. Make each in the same pass:
   - its card in Connections' "Add a connection" (`PLATFORMS` in `site/apps/web/src/pages/console/ConnectionsPage.tsx`), with a real logo, not `faPlug`;
   - its animated preview above that card (`PLATFORM_DEMOS` in `site/apps/web/src/landing/PlatformDemos.tsx`), showing what log really does there;
   - its logo in Events and Platforms (`platformIcons` in `site/apps/web/src/pages/console/EventLogo.tsx`); a brand Font Awesome lacks goes in `site/apps/web/src/lib/brandIcons.ts` from `simple-icons`;
   - its schema (`src/<name>/schema.yaml`);
   - its message types (`src/<name>/messages.yaml`): every type of message the platform has, each with an example and the kind it is read as. `check:messageTypes` fails until the file and the reader agree.
-- The list lives in `src/scaffold/platform/helpers/console.ts`. `bun run check:platforms` (lefthook pre-commit) reads the same list and refuses the commit until each piece is there.
+- The list lives in `src/scaffold/platform/helpers/console.ts`. `check:platforms` reads the same list and refuses the commit until each piece is there.
 
 ### Worktrees
 
