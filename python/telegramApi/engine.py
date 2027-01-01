@@ -16,6 +16,7 @@ if str(ROOT) not in sys.path:
 import secretStore
 from platformKit import engine as kit
 from platformKit import media
+from platformKit import timing
 from telegramApi import chats as tg
 from telegramApi import schema as tl
 from telegramApi import watch as live
@@ -38,6 +39,19 @@ def session_path(spec: dict[str, Any]) -> Path:
     return folder / "telegramSession.json"
 
 
+def traced_calls(module: Any) -> None:
+    if getattr(module.Session, "_logTraced", False):
+        return
+    call = module.Session.call
+
+    def traced(self: Any, method: dict[str, Any]) -> Any:
+        with timing.api_method(f"rpc telegram {method.get('_')}", method):
+            return call(self, method)
+
+    module.Session.call = traced
+    module.Session._logTraced = True
+
+
 def client_module(path: Path) -> Any:
     os.environ["TELEGRAM_SCHEMA_PATH"] = str(tl.merged_schema(path.parent.parent / "schema"))
     os.environ["TELEGRAM_SESSION_PATH"] = str(path)
@@ -45,6 +59,7 @@ def client_module(path: Path) -> Any:
     os.environ.setdefault("TELEGRAM_APP_API_HASH", WEB_APP_API_HASH)
     import telegramClient
 
+    traced_calls(telegramClient)
     telegramClient.SESSION_PATH = path
     telegramClient.Store.save = lambda store: live.merged_save(store, path, secretStore.write_private)()
     return telegramClient

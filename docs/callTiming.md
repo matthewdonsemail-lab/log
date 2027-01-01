@@ -43,6 +43,12 @@ A send also shows `inbox.waitCaughtUp`, `inbox.claim` and the voice gate, step b
 
 A stage's share is its time across all of a tool's calls, divided by the tool's total time. Nested stages count inside their parent as well, so shares can add up to more than 100%. `unaccounted` is time the call spent in its own code, outside every stage. When it is large, add a span where that time goes.
 
+## What an API answered
+
+Each platform request in `log timing --call <id>` also shows what was sent and what came back: which headers and fields were sent (names only), the status, the reply's size and the rate-limit headers. When a platform refuses a request, the line is marked `failed` and `reply` shows what it said, such as `captcha_key` and the error's code and message. Tokens, cookies, message text and a captcha's own challenge data are never kept: they show as `(hidden, N characters)`.
+
+It covers every platform's engine: an `http` line for each request, or `rpc telegram <method>` for Telegram, which has no HTTP requests. Messages inside an open websocket (a live watch) are not traced.
+
 ## Seeing it as a timeline
 
 Set `LOG_OTLP_URL` (for example `http://127.0.0.1:4318`) and every call is also sent as OTLP to a trace viewer. [otel-desktop-viewer](https://github.com/CtrlSpice/otel-desktop-viewer) is one Windows .exe that needs no Docker; its UI is on port 8000. Nothing else needs installing: log writes OTLP JSON itself.
