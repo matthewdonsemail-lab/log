@@ -1,8 +1,8 @@
-# Setting up the owner's own Discord server
+# Making or changing the owner's community
 
 The owner has written down how a server of their own should look: its channels, what each is for, which one is a forum, which are hidden. log turns that into a plan file, shows what it would make, then makes it. Changing the server later is the same work: change the plan, run it again, and only the differences are done.
 
-How the owner asks for it: "make the first community from my list", "set up my discord server", "customise my server", "add a channel to my community", "unhide the paid channel in my server", "one post a minute in that channel, and it has to be title, description, link"
+How the owner asks for it: "make the first community from my list", "set up my own discord server from my plan", "customise my own community server", "add a channel to my community", "unhide the paid channel in my community", "one post a minute in that channel, and it has to be title, description, link"
 
 ## Run it from a fresh context
 

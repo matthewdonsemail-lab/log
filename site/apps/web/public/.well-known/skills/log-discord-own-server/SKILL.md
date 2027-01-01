@@ -1,12 +1,12 @@
 ---
 name: log-discord-own-server
-description: "Setting up the owner's own Discord server. A log play (docs/useCases/discord/ownServer.md): The owner has written down how a server of their own should look: its channels, what each is for, which one is a forum, which are hidden. log turns that into a plan file, shows what it would make, then makes it. Changing the server later is the same work: change the plan, run it again, and only the differences are done."
-when_to_use: "Use when the owner asks for this, in words like: \"make the first community from my list\", \"set up my discord server\", \"customise my server\", \"add a channel to my community\", \"unhide the paid channel in my server\", \"one post a minute in that channel, and it has to be title, description, link\""
+description: "Making or changing the owner's community. A log play (docs/useCases/discord/ownServer.md): The owner has written down how a server of their own should look: its channels, what each is for, which one is a forum, which are hidden. log turns that into a plan file, shows what it would make, then makes it. Changing the server later is the same work: change the plan, run it again, and only the differences are done."
+when_to_use: "Use when the owner asks for this, in words like: \"make the first community from my list\", \"set up my own discord server from my plan\", \"customise my own community server\", \"add a channel to my community\", \"unhide the paid channel in my community\", \"one post a minute in that channel, and it has to be title, description, link\""
 metadata:
-  summary: "Setting up the owner's own Discord server"
+  summary: "Making or changing the owner's community"
 ---
 
-# Setting up the owner's own Discord server
+# Making or changing the owner's community
 
 This is the log play `discord/ownServer`. Before anything else, call the log MCP tool `getGuide({ useCase: "discord/ownServer" })`: it returns this page and makes it the session's play, so every log tool's answer says which step you are on and a send with no play loaded is refused (rules 157, 158). Then follow the steps in order.
 
@@ -14,7 +14,7 @@ Draft every message from that person's own thread and the owner's real replies (
 
 The owner has written down how a server of their own should look: its channels, what each is for, which one is a forum, which are hidden. log turns that into a plan file, shows what it would make, then makes it. Changing the server later is the same work: change the plan, run it again, and only the differences are done.
 
-How the owner asks for it: "make the first community from my list", "set up my discord server", "customise my server", "add a channel to my community", "unhide the paid channel in my server", "one post a minute in that channel, and it has to be title, description, link"
+How the owner asks for it: "make the first community from my list", "set up my own discord server from my plan", "customise my own community server", "add a channel to my community", "unhide the paid channel in my community", "one post a minute in that channel, and it has to be title, description, link"
 
 ## Run it from a fresh context
 

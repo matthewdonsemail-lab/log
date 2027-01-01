@@ -55,16 +55,16 @@ channels:
     hidden: true
 ```
 
-- `hidden` keeps everyone but the owner out, `readOnly` means only the owner posts (an announcements channel, say). Left out, what the server has is kept.
+- `hidden` keeps everyone but the owner out, `readOnly` means only the owner posts. Left out, what the server has is kept.
 - `slowmode` is the seconds someone waits between posts. `format` is the lines a post has to have, in order: the first line, the last line, and anything between. `link` can only be last. Discord's own AutoMod blocks any other post before it shows and tells the person the format, so it works with log off.
-- Neither touches the owner or people who manage the server, so the owner can't see a block by posting himself.
+- Neither touches the owner or people who manage the server, so the owner can't see a block by posting.
 - A format lists every other channel as exempt. After adding a channel in the app, put it in the plan and run the plan again, or the format applies there too.
 - `pinned` is one message or a list, posted as the owner and pinned. Change its text and the same message is edited. A message is found again by its first line, or else as the pinned one left over. `#channel` in it becomes a link.
 - `was` is the name a channel has now: it is renamed and keeps its messages. The channels are put in the order they are in the plan.
 - A live run that posts or edits a pinned message needs `overGate: true`, given only when the owner said their server's posts can go over the voice gate (rule 137).
-- `threads: false` stops people opening threads. Use it with `format`: Discord reads thread replies against the format too and would block them.
+- `threads: false` stops people opening threads. Use it with `format`: Discord checks thread replies against the format too.
 - A channel changed to another kind is put away hidden as `<name>-old` and a new one takes its name. Once the owner confirms, `remove: [<name>-old]` at the top of the plan deletes it for good, only when it is empty.
-- Nothing else is deleted. A channel the plan no longer names stays as it is, and a server someone else owns is never touched.
+- Nothing else is deleted. A channel left out of the plan stays, and someone else's server is never touched.
 - Forums, announcement, stage and media channels go last, so a refusal there leaves the rest done. Discord may want the Community setting for them, which the owner turns on in the app.
 - If Discord stops answering while the server is being made, run `discordServers` before running it again, or there can be two.
 
