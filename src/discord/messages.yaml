@@ -5,7 +5,7 @@ reads: all
 source: "https://docs.discord.food/resources/message"
 lists:
   - {file: "src/discord/messageTypeNames.txt", match: "^(?!source|read)([\\w.]+)$"}
-  - {file: "vendor/endcord/endcord/message.py", match: "(?:msg_type == |^\\s+# )(\\d+)\\b(?! - removed)"}
+  - {file: "python/discordApi/systemMessages.py", match: "^\\s+(\\d+): "}
 types:
   "0.words":
     example: {type: 0, content: "See you at ten"}

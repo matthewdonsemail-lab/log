@@ -21,7 +21,7 @@ for p in (str(ROOT), str(VENDOR / "endcord")):
 from platformKit import content, engine as kit
 from platformKit import media
 from platformKit import reactions
-from discordApi import browserGateway, browserIdentity, browserRest, voiceRoom
+from discordApi import browserGateway, browserIdentity, browserRest, chatReader, voiceRoom
 from logHome import log_home
 from identity import accountRoute
 
@@ -441,8 +441,6 @@ def send_of(token: str, channel: str, text: str, paths: list[str] | None = None,
 
 
 def history_of(client: Any, channel_id: str, limit: int, pause: float, before: str | None = None, after: str | None = None) -> tuple[list[dict[str, Any]], dict[str, Any] | None]:
-    from endcord.message import prepare_messages
-
     out: list[dict[str, Any]] = []
     while len(out) < limit:
         asked = min(100, limit - len(out))
@@ -456,7 +454,7 @@ def history_of(client: Any, channel_id: str, limit: int, pause: float, before: s
                 return out, {"refused": False, "code": "chatClosed", "detail": f"this account can't read channel {channel_id} any more (Discord answered {status}: {said}): only this chat is closed, so go on with the others"}
             return out, {"refused": True, **refusal_of(status, data, f"channel {channel_id} messages")}
         raw = json.loads(data)
-        page = with_content(with_avatars(prepare_messages(raw), raw), raw)
+        page = with_content(with_avatars(chatReader.read_messages(raw), raw), raw)
         out = page + out if after else out + page
         if len(page) < asked:
             break
@@ -953,8 +951,6 @@ async def voice(spec: dict[str, Any], cookies: dict[str, str]) -> dict[str, Any]
 
 
 def sound_search_of(client: Any, channel_id: str, pause: float) -> tuple[list[dict[str, Any]], dict[str, Any] | None]:
-    from endcord.message import prepare_messages
-
     found: list[dict[str, Any]] = []
     offset = 0
     while True:
@@ -967,7 +963,8 @@ def sound_search_of(client: Any, channel_id: str, pause: float) -> tuple[list[di
         if status != 200:
             return found, {"refused": True, **refusal_of(status, data, f"channel {channel_id} sound search")}
         body = json.loads(data)
-        page = with_avatars(prepare_messages([hit[0] for hit in body.get("messages") or [] if hit], have_channel_id=True), [hit[0] for hit in body.get("messages") or [] if hit])
+        raw = [hit[0] for hit in body.get("messages") or [] if hit]
+        page = with_avatars(chatReader.read_messages(raw), raw)
         found.extend(page)
         offset += SEARCH_PAGE
         if not page or offset >= int(body.get("total_results") or 0):
