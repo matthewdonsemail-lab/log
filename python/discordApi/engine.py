@@ -719,7 +719,7 @@ def watch_of(token: str, seconds: float, spec: dict[str, Any]) -> dict[str, Any]
     me = str(socket.get_my_id())
     save_servers_from(socket, spec)
     live({"kind": "open", "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "detail": "wss://gateway.discord.gg open, every message pushed as it lands"})
-    room = voiceRoom.Room(socket, log_home(), str(spec.get("account") or "account"), str(((identity or {}).get("headers") or {}).get("user-agent") or ""), live, lambda user: room_name_of(token, user))
+    room = voiceRoom.Room(socket, log_home(), str(spec.get("account") or "account"), identity, live, lambda user: room_name_of(token, user))
     try:
         return watched(token, seconds, spec, socket, room, me, started)
     finally:

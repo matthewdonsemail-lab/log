@@ -1,21 +1,18 @@
 from __future__ import annotations
 
-import glob
-import logging
-import os
 import re
 import threading
 import time
 from pathlib import Path
 from typing import Any
 
+from identity import udpRoute
 from logDb import engineStore
 from platformKit import voiceRoom as shared
 from platformKit.voiceRoom import KEPT_HEARD, stamp
 
 JOIN_ANSWER_SECONDS = 15.0
 READY_SECONDS = 20.0
-KEPT_LINES = 20
 BEAT_SECONDS = 5.0
 ASK_READ_SECONDS = 1.0
 ASK_FILE = "voiceRoomAsk.json"
@@ -38,152 +35,12 @@ def state_path(home: Path, account: str) -> Path:
     return account_dir(home, account) / STATE_FILE
 
 
-def bundled_opus() -> str | None:
-    try:
-        import av
-    except Exception:
-        return None
-    found = glob.glob(os.path.join(os.path.dirname(os.path.dirname(av.__file__)), "av.libs", "libopus*.dll"))
-    return found[0] if found else None
-
-
-def with_opus(opus: Any) -> None:
-    if getattr(opus, "logOpusReady", False):
-        return
-    first = opus.load_libopus
-
-    def load(lib_path: str | None = None) -> Any:
-        try:
-            return first(lib_path)
-        except OSError:
-            bundled = bundled_opus()
-            if not bundled:
-                raise
-            os.add_dll_directory(os.path.dirname(bundled))
-            return first(bundled)
-
-    opus.load_libopus = load
-    opus.logOpusReady = True
-
-
-class CountedSocket:
-    def __init__(self, inner: Any) -> None:
-        self.inner = inner
-        self.packets = 0
-        self.bytes = 0
-        self.last_at = 0.0
-
-    def recv(self, size: int) -> bytes:
-        data = self.inner.recv(size)
-        self.packets += 1
-        self.bytes += len(data)
-        self.last_at = time.time()
-        return data
-
-    def __getattr__(self, name: str) -> Any:
-        return getattr(self.inner, name)
-
-
-class KeptLines(logging.Handler):
-    def __init__(self) -> None:
-        super().__init__(logging.WARNING)
-        self.lines: list[str] = []
-        self.counts: dict[str, int] = {}
-
-    def emit(self, record: logging.LogRecord) -> None:
-        text = record.getMessage()[:200]
-        kind = text[:40]
-        self.counts[kind] = self.counts.get(kind, 0) + 1
-        if self.counts[kind] <= 3:
-            self.lines.append(f"{stamp(record.created)} {record.levelname.lower()}: {text}")
-            self.lines = self.lines[-KEPT_LINES:]
-
-
-def listeners() -> tuple[Any, Any]:
-    from endcord import opus, voice
-
-    with_opus(opus)
-
-    class ListenHandler(voice.CallHandler):
-        def start(self) -> None:
-            if self.mode not in ("aead_aes256_gcm_rtpsize", "aead_xchacha20_poly1305_rtpsize"):
-                self.gateway.refused = f"Discord chose an encryption this build can't read: {self.mode}"
-                self.gateway.disconnect()
-                return
-            self.run = True
-            self.recording = False
-            self.rtt_ms = 0.0
-            self.udp.settimeout(None)
-            self.udp = CountedSocket(self.udp)
-            self.frames = 0
-            threading.Thread(target=self.receiver_loop, daemon=True).start()
-            threading.Thread(target=self.rtcp_sender_report_loop, daemon=True).start()
-            threading.Thread(target=self.collect, daemon=True).start()
-
-        def collect(self) -> None:
-            cutter = shared.SpeechCutter()
-            while self.run:
-                now = time.time()
-                with self.audio_queue_out_lock:
-                    for ssrc, waiting in self.audio_queue_out.items():
-                        self.frames += cutter.feed(ssrc, list(waiting), now)
-                        waiting.clear()
-                for ssrc, frames, started in cutter.finished(now):
-                    self.gateway.on_heard(self.ssrc_to_userid.get(ssrc), frames, started)
-                time.sleep(0.1)
-
-    class ListenGateway(voice.Gateway):
-        def __init__(self, data: dict[str, Any], my_id: str, user_agent: str, on_heard: Any) -> None:
-            self.on_heard = on_heard
-            self.refused: str | None = None
-            self.kept_lines = KeptLines()
-            logging.getLogger(voice.__name__).addHandler(self.kept_lines)
-            self.speaking_seen = 0
-            super().__init__(data, my_id, -1, 100, user_agent, denoise=False)
-
-        def start_call_handler(self) -> None:
-            if not self.call_handler:
-                self.call_handler = ListenHandler(self, self.my_id, self.ssrc, self.udp, self.secret_key, self.selected_mode, 0, 100, custom_mic="OFF", denoise=False)
-                self.call_handler.start()
-            while self.ssrc_cache:
-                ssrc, user_id = self.ssrc_cache.pop()
-                self.call_handler.add_ssrc_mapping(ssrc, user_id)
-
-        def send_speaking(self, speaking: bool = True) -> None:
-            super().send_speaking(False)
-
-        def wire(self) -> dict[str, Any]:
-            handler = self.call_handler
-            udp = getattr(handler, "udp", None) if handler else None
-            try:
-                grouped = bool(self.dave_session.has_established_group())
-            except Exception:
-                grouped = False
-            return {
-                "voiceState": self.get_state(),
-                "encryption": getattr(self, "selected_mode", None),
-                "daveVersion": self.dave_protocol_version,
-                "daveGroupReady": grouped,
-                "packets": getattr(udp, "packets", 0),
-                "packetBytes": getattr(udp, "bytes", 0),
-                "lastPacketAt": stamp(udp.last_at) if getattr(udp, "last_at", 0) else None,
-                "speakersMapped": len(handler.ssrc_to_userid) if handler else 0,
-                "speakersWithKey": len(handler.ssrc_to_decryptor) if handler else 0,
-                "speakersDecoded": len(handler.ssrc_to_opus_decoder) if handler else 0,
-                "framesDecoded": getattr(handler, "frames", 0) if handler else 0,
-                "peopleKnown": len(self.known_user_ids),
-                "warnings": list(self.kept_lines.lines),
-            }
-
-    return ListenGateway, ListenHandler
-
-
 class Room:
-    def __init__(self, socket: Any, home: Path, account: str, user_agent: str, live: Any, name_of: Any, opened: Any = None) -> None:
+    def __init__(self, socket: Any, home: Path, account: str, identity: dict[str, Any], live: Any, name_of: Any, opened: Any = None) -> None:
         self.socket = socket
         self.home = home
         self.account = account
-        self.user_agent = user_agent
+        self.identity = identity
         self.live = live
         self.name_of = name_of
         self.opened = opened
@@ -288,6 +145,10 @@ class Room:
         self.asked_at = time.time()
         call = ask.get("kind") == "call"
         self.state = {"askId": ask.get("id"), "kind": "call" if call else "room", "serverId": str(ask.get("channelId") if call else ask.get("serverId")), "channelId": str(ask.get("channelId")), "server": None if call else ask.get("server"), "room": ask.get("room")}
+        blocked = udpRoute.udp_problem()
+        if blocked:
+            self.moved("refused", blocked)
+            return
         self.socket.send({"op": 4, "d": {"guild_id": None if call else str(ask.get("serverId")), "channel_id": str(ask.get("channelId")), "self_mute": True, "self_deaf": False, "self_video": False, "flags": 2}})
         self.moved("joining", "asked Discord for the room (microphone off)")
 
@@ -316,10 +177,12 @@ class Room:
         return self.people[user_id]
 
     def connect(self) -> None:
-        make = self.opened or listeners()[0]
+        make = self.opened
+        if not make:
+            from discordApi.voiceGateway import VoiceGateway as make
         data = {**self.answer, "guild_id": self.state["serverId"], "channel_id": self.state["channelId"]}
         try:
-            self.voice = make(data, str(self.socket.get_my_id()), self.user_agent, self.kept)
+            self.voice = make(data, str(self.socket.get_my_id()), self.identity, self.kept)
         except Exception as error:
             self.voice = None
             self.socket.send(NO_ROOM)

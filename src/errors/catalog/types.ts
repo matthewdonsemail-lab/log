@@ -1846,6 +1846,15 @@ export const ERROR_CATALOG = {
     monitor: 'failed',
     action: 'Tell the owner. The detail names the host; route that client through python/identity/accountRoute.py.'
   },
+  proxyNoUdp: {
+    layer: 'runtime',
+    meaning: "A Discord voice room was asked for, but the account's proxy can't carry the room's sound (UDP), so the join was refused before Discord was asked.",
+    retryable: false,
+    raisedIn: ['identity/udpRoute', 'discordApi/voiceRoom'],
+    publish: 'failed',
+    monitor: 'failed',
+    action: 'Tell the owner. A room needs a SOCKS5 proxy that carries UDP, or an account with no proxy.'
+  },
   mediaDownloadFailed: {
     layer: 'runtime',
     meaning: "A media link in a send could not be fetched through the account's route (its proxy and browser identity), so nothing was sent.",
