@@ -15,6 +15,7 @@ if str(ROOT) not in sys.path:
 
 from identity import accountRoute
 from platformKit import engine as kit
+from platformKit import timing
 
 PLATFORM = "reddit"
 LIBRARY = "vendor/reverseChud"
@@ -29,14 +30,17 @@ def bun() -> str:
 
 
 def bridge(spec: dict[str, Any], cookies: dict[str, str], **fields: Any) -> dict[str, Any]:
-    request = {"action": spec["action"], "account": spec.get("account"), "cookies": cookies, "proxy": accountRoute.proxy(), "readSpacingMs": READ_SPACING_MS, **fields}
+    request = {"action": spec["action"], "account": spec.get("account"), "cookies": cookies, "proxy": accountRoute.proxy(), "readSpacingMs": READ_SPACING_MS, "trace": timing.active(), **fields}
     try:
         run = subprocess.run([bun(), str(BRIDGE)], input=json.dumps(request), capture_output=True, text=True, encoding="utf-8", timeout=BRIDGE_TIMEOUT_S, cwd=str(REPO), creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except subprocess.TimeoutExpired:
         return {"ok": False, "code": "networkDropped", "detail": f"the reverseChud bridge gave no answer in {BRIDGE_TIMEOUT_S} s", "loginState": "unknown"}
     lines = [line for line in (run.stdout or "").splitlines() if line.strip()]
     try:
-        return json.loads(lines[-1])
+        answer = json.loads(lines[-1])
+        if isinstance(answer, dict):
+            timing.record_calls(answer.pop("apiCalls", None))
+        return answer
     except (IndexError, ValueError):
         return {"ok": False, "code": "engineNoAnswer", "detail": kit.redact((run.stderr or "no output")[-300:], cookies), "loginState": "unknown"}
 

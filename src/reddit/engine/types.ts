@@ -23,6 +23,20 @@ export interface RedditBridgeRequest {
   direction?: RedditVoteDirection;
   target?: string;
   captchaKey?: string;
+  trace?: boolean;
+}
+
+export interface RedditApiCall {
+  url: string;
+  method: string;
+  startedAt: number;
+  ms: number;
+  sent: string | null;
+  sentHeaders: string[];
+  headers: Record<string, string>;
+  status?: number;
+  body?: string;
+  error?: string;
 }
 
 export interface RedditBridgePost {

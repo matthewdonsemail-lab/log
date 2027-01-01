@@ -23,6 +23,7 @@ for p in (str(ROOT), str(VENDOR / "instagrapi")):
 
 from identity import accountRoute
 from platformKit import engine as kit
+from platformKit import requestsTiming
 from platformKit import content, media
 from platformKit import reactions
 from logHome import log_home
@@ -52,6 +53,8 @@ def message_of(message_id: str, at: str | None, sender: str | None, from_me: boo
 
 def client_of() -> Any:
     from instagrapi import Client
+
+    requestsTiming.instrument_requests()
 
     client = Client()
     client.set_retry_config(private_transport=TRANSPORT, public_transport=TRANSPORT, public_request_retries_count=0)

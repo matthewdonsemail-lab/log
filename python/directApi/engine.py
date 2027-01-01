@@ -153,8 +153,11 @@ def run_surface(surface: str, method: str, args: list[Any], cookies_path: str, *
 
 def main() -> int:
     from identity import accountRoute
+    from platformKit import timing
 
     spec = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+    timing.begin(spec.get("trace"))
+    timing.record_since("python.imports", timing.BOOT)
     if spec.get("governorStatus"):
         out = governor_status(spec["account"])
         print(json.dumps(out, default=str))
@@ -172,7 +175,7 @@ def main() -> int:
                       account=spec.get("account"), variables=spec.get("variables"), dry_run=bool(spec.get("dryRun")))
     except (accountRoute.RouteError, accountRoute.RouteRefused) as e:
         out = {"ok": False, "code": e.code, "detail": e.detail}
-    print(json.dumps(out, default=str))
+    print(json.dumps(timing.attach(out, boot=True), default=str))
     return 0 if out.get("ok") else 1
 
 

@@ -11,6 +11,7 @@ export const OUTSIDE_PLATFORMS: Readonly<Record<string, string>> = {
   "python/controlService/mailer.py": "the console's mail service, no account",
   "python/controlService/stripeBilling.py": "Stripe's billing API for the console's plans, no account",
   "python/judge/ask.py": "the judge model on 127.0.0.1",
+  "python/platformKit/requestsTiming.py": "times the requests a vendored library already makes, makes none itself",
   "python/instagramApi/host.py": "the account's own host on 127.0.0.1",
   "python/twitterApi/host.py": "the account's own host on 127.0.0.1",
   "scripts/browserView/hostBench.py": "waits for its own servers on 127.0.0.1",
