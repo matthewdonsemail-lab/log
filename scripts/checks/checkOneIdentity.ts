@@ -3,7 +3,7 @@ import { join, relative } from "node:path";
 
 const root = join(import.meta.dir, "..", "..");
 const ALLOWED = ["python/identity/", "src/browser/identity/"];
-const ROOTS = ["python", "src", "vendor/fbk/src", "vendor/twikit/twikit", "vendor/gabrielSlack/gabriel", "vendor/openLinkedinApi/open_linkedin_api", "vendor/instagrapi/instagrapi/mixins/public.py", "vendor/reverseChud/src"];
+const ROOTS = ["python", "src", "vendor/fbk/src", "vendor/twikit/twikit", "vendor/gabrielSlack/gabriel", "vendor/openLinkedinApi/open_linkedin_api", "vendor/instagrapi/instagrapi/mixins/public.py", "vendor/reverseChud/src", "vendor/tiktokScraper"];
 const RULES: Array<[RegExp, string]> = [
   [/impersonate\s*=\s*["'](chrome|firefox|safari|edge)\w*["']/i, "an impersonate target written in place"],
   [/IMPERSONATE\w*\s*=\s*["'](chrome|firefox|safari|edge)/i, "an IMPERSONATE constant pinned in place"],

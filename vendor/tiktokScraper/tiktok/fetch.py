@@ -8,10 +8,6 @@ from scraper_errors import BadRequest, Blocked, NotFound, UpstreamError
 WWW = "https://www.tiktok.com"
 
 
-USER_AGENT = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
-              "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
-
-
 API_TIMEOUT = 30
 
 
